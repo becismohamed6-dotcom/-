@@ -1,0 +1,6 @@
+{
+  "name": "نقل سريع",
+  "description": "مشاركة التطبيقات والصور والفيديو والموسيقى عبر نقطة اتصال واي فاي وموقع تنزيل محلي",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,77 @@
+<resources>
+    <string name="app_name">نقل سريع</string>
+    <string name="app_tagline">مشاركة الملفات عبر نقطة اتصال واي فاي وموقع تنزيل فوري</string>
+
+    <!-- Main Selection Screen -->
+    <string name="select_files_heading">اختر ما تريد مشاركته</string>
+    <string name="select_files_subheading">حدد تطبيقاً أو صوراً أو فيديو أو موسيقى لإنشاء نقطة اتصال ورابط تنزيل مباشر</string>
+
+    <string name="category_apps">التطبيقات</string>
+    <string name="category_apps_desc">تطبيقات الجهاز (APK)</string>
+    <string name="category_photos">الصور</string>
+    <string name="category_photos_desc">معرض الصور</string>
+    <string name="category_videos">الفيديو</string>
+    <string name="category_videos_desc">مقاطع الفيديو</string>
+    <string name="category_music">الموسيقى</string>
+    <string name="category_music_desc">ملفات الصوت</string>
+    <string name="category_other_files">مستندات وملفات أخرى</string>
+
+    <string name="selected_files_title">الملفات المختارة</string>
+    <string name="clear_all">مسح الكل</string>
+    <string name="empty_selection_title">لا توجد ملفات مختارة بعد</string>
+    <string name="empty_selection_body">اختر فئة من الأعلى لإضافة التطبيقات أو الوسائط التي ترغب بإرسالها للطرف الآخر</string>
+    <string name="remove_file_cd">إزالة الملف</string>
+
+    <string name="start_sharing_button">إنشاء نقطة الاتصال والرابط</string>
+    <string name="starting_hotspot_button">جارٍ تشغيل نقطة الاتصال…</string>
+
+    <!-- Installed Apps Picker -->
+    <string name="installed_apps_title">اختر التطبيقات للمشاركة</string>
+    <string name="search_apps_hint">ابحث عن تطبيق…</string>
+    <string name="apps_confirm_selection">إضافة المختار</string>
+    <string name="no_apps_found">لم يتم العثور على تطبيقات مطابقة</string>
+    <string name="loading_apps">جارٍ تحميل التطبيقات المثبتة…</string>
+    <string name="back_cd">رجوع</string>
+
+    <!-- Active Sharing Screen -->
+    <string name="sharing_active_title">محطة البث والمشاركة</string>
+    <string name="hotspot_active_badge">نقطة الاتصال نشطة</string>
+    <string name="local_network_badge">متاح على الشبكة المحلية</string>
+    <string name="hotspot_starting_badge">جارٍ التهيئة…</string>
+
+    <string name="step_one_title">١. الاتصال بشبكة الوايفاي</string>
+    <string name="step_one_subtitle">على الجهاز الآخر، اتصل بهذه الشبكة أو امسح رمز QR للانضمام تلقائياً</string>
+    <string name="wifi_ssid_label">اسم الشبكة (Wi-Fi)</string>
+    <string name="wifi_password_label">كلمة السر</string>
+    <string name="copy_action">نسخ</string>
+    <string name="copied_feedback">تم النسخ</string>
+    <string name="wifi_qr_caption">امسح للاتصال بالوايفاي تلقائياً</string>
+
+    <string name="step_two_title">٢. افتح رابط التنزيل في المتصفح</string>
+    <string name="step_two_subtitle">بعد الاتصال بالوايفاي، افتح الرابط التالي في متصفح الجهاز الآخر لتنزيل الملفات</string>
+    <string name="download_link_label">رابط الموقع</string>
+    <string name="open_in_browser">معاينة</string>
+    <string name="share_info_button">مشاركة التفاصيل</string>
+    <string name="url_qr_caption">امسح لفتح موقع التنزيل</string>
+
+    <string name="hotspot_fallback_title">تعذر تشغيل نقطة الاتصال التلقائية</string>
+    <string name="open_hotspot_settings">فتح إعدادات نقطة الاتصال</string>
+    <string name="retry_hotspot">إعادة المحاولة</string>
+
+    <string name="transfers_title">حالة التنزيل والملفات</string>
+    <string name="downloads_count_label">عمليات التنزيل</string>
+    <string name="shared_files_count_label">الملفات المتاحة</string>
+    <string name="stop_sharing_button">إيقاف نقطة الاتصال والرابط</string>
+    <string name="add_more_files">إضافة ملفات</string>
+
+    <!-- Permissions -->
+    <string name="permission_needed_title">إذن الوصول للأجهزة القريبة</string>
+    <string name="permission_needed_body">يحتاج التطبيق لإذن أجهزة الوايفاي القريبة لإنشاء نقطة الاتصال المحلية ومشاركة الملفات مع الطرف الآخر.</string>
+    <string name="grant_permission">منح الإذن</string>
+
+    <!-- Foreground Service Notification -->
+    <string name="notification_channel_name">خدمة مشاركة الملفات</string>
+    <string name="notification_channel_desc">تُبقي نقطة الاتصال وموقع التنزيل قيد التشغيل أثناء نقل الملفات</string>
+    <string name="notification_title">نقطة مشاركة الملفات نشطة</string>
+    <string name="notification_stop_action">إيقاف المشاركة</string>
+</resources>
