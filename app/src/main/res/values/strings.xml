@@ -1,77 +1,203 @@
 <resources>
-    <string name="app_name">نقل سريع</string>
-    <string name="app_tagline">مشاركة الملفات عبر نقطة اتصال واي فاي وموقع تنزيل فوري</string>
+    <string name="app_name">Super Browser</string>
+    <string name="app_tagline">Fast, Ad-Free Web Browsing &amp; Smart Video Downloads</string>
 
-    <!-- Main Selection Screen -->
-    <string name="select_files_heading">اختر ما تريد مشاركته</string>
-    <string name="select_files_subheading">حدد تطبيقاً أو صوراً أو فيديو أو موسيقى لإنشاء نقطة اتصال ورابط تنزيل مباشر</string>
+    <!-- Navigation & Top Bar -->
+    <string name="nav_browser">Browser</string>
+    <string name="nav_tabs">Tabs</string>
+    <string name="nav_downloads">Downloads</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_bookmarks">Bookmarks</string>
+    <string name="nav_history">History</string>
+    <string name="nav_back">Back</string>
+    <string name="nav_forward">Forward</string>
+    <string name="nav_home">Home</string>
+    <string name="menu_more_cd">More options</string>
+    <string name="desktop_mode_menu_label">Desktop Mode</string>
+    <string name="share_link">Share link</string>
+    <string name="add_bookmark">Add to bookmarks</string>
+    <string name="remove_bookmark">Remove bookmark</string>
+    <string name="bookmark_added_msg">Added to bookmarks</string>
+    <string name="bookmark_removed_msg">Removed from bookmarks</string>
 
-    <string name="category_apps">التطبيقات</string>
-    <string name="category_apps_desc">تطبيقات الجهاز (APK)</string>
-    <string name="category_photos">الصور</string>
-    <string name="category_photos_desc">معرض الصور</string>
-    <string name="category_videos">الفيديو</string>
-    <string name="category_videos_desc">مقاطع الفيديو</string>
-    <string name="category_music">الموسيقى</string>
-    <string name="category_music_desc">ملفات الصوت</string>
-    <string name="category_other_files">مستندات وملفات أخرى</string>
+    <!-- Pop-up Confirmation -->
+    <string name="popup_confirm_title">Open Pop-up Page?</string>
+    <string name="popup_confirm_body">This page is trying to open a pop-up or external window at:\n%1$s</string>
+    <string name="popup_open_action">Open</string>
+    <string name="popup_cancel_action">Cancel</string>
 
-    <string name="selected_files_title">الملفات المختارة</string>
-    <string name="clear_all">مسح الكل</string>
-    <string name="empty_selection_title">لا توجد ملفات مختارة بعد</string>
-    <string name="empty_selection_body">اختر فئة من الأعلى لإضافة التطبيقات أو الوسائط التي ترغب بإرسالها للطرف الآخر</string>
-    <string name="remove_file_cd">إزالة الملف</string>
+    <string name="url_bar_hint">Search or enter web address</string>
+    <string name="refresh_page">Refresh</string>
+    <string name="stop_loading">Stop loading</string>
+    <string name="clear_url">Clear URL</string>
+    <string name="secure_connection">Secure HTTPS connection</string>
+    <string name="insecure_connection">Not secure (HTTP)</string>
+    <string name="home_page_label">Start Page</string>
+    <string name="desktop_mode_short">PC</string>
+    <string name="toggle_desktop_mode">Toggle Desktop Mode</string>
+    <string name="desktop_mode_on">Desktop Mode enabled</string>
+    <string name="desktop_mode_off">Mobile Mode enabled</string>
 
-    <string name="start_sharing_button">إنشاء نقطة الاتصال والرابط</string>
-    <string name="starting_hotspot_button">جارٍ تشغيل نقطة الاتصال…</string>
+    <!-- Start Page -->
+    <string name="start_hero_title">Super Browser</string>
+    <string name="start_hero_subtitle">Browse faster without ads, stream smoothly, and capture videos in one tap.</string>
+    <string name="quick_access_title">Quick Access</string>
+    <string name="protection_summary_title">Privacy Shield Active</string>
+    <string name="ads_blocked_total">Ads &amp; Trackers Blocked</string>
+    <string name="videos_captured_total">Videos Detected</string>
+    <string name="adblock_status_active">Ad Blocker On</string>
+    <string name="adblock_status_paused">Ad Blocker Off</string>
 
-    <!-- Installed Apps Picker -->
-    <string name="installed_apps_title">اختر التطبيقات للمشاركة</string>
-    <string name="search_apps_hint">ابحث عن تطبيق…</string>
-    <string name="apps_confirm_selection">إضافة المختار</string>
-    <string name="no_apps_found">لم يتم العثور على تطبيقات مطابقة</string>
-    <string name="loading_apps">جارٍ تحميل التطبيقات المثبتة…</string>
-    <string name="back_cd">رجوع</string>
+    <!-- Ad Blocker Shield -->
+    <string name="ad_shield_title">Ad Blocker Shield</string>
+    <string name="ad_shield_cd">Ad Blocker Status</string>
+    <string name="ads_blocked_on_page">Blocked on this page: %1$d</string>
+    <string name="global_adblock_label">Global Ad Blocker</string>
+    <string name="site_allowlist_label">Allow ads on %1$s</string>
+    <string name="site_allowlisted_badge">Allowlisted</string>
+    <string name="close">Close</string>
 
-    <!-- Active Sharing Screen -->
-    <string name="sharing_active_title">محطة البث والمشاركة</string>
-    <string name="hotspot_active_badge">نقطة الاتصال نشطة</string>
-    <string name="local_network_badge">متاح على الشبكة المحلية</string>
-    <string name="hotspot_starting_badge">جارٍ التهيئة…</string>
+    <!-- Tabs Screen -->
+    <string name="tabs_title">Open Tabs (%1$d)</string>
+    <string name="new_tab">New Tab</string>
+    <string name="new_incognito_tab">New Incognito</string>
+    <string name="incognito_badge">Incognito</string>
+    <string name="incognito_banner_title">Incognito Mode Active</string>
+    <string name="incognito_banner_desc">Cache, cookies for new hosts, and form data from this tab are cleared when you close it.</string>
+    <string name="close_all_tabs">Close All</string>
+    <string name="close_tab_cd">Close tab</string>
+    <string name="desktop_badge">Desktop</string>
+    <string name="active_tab_badge">Active</string>
 
-    <string name="step_one_title">١. الاتصال بشبكة الوايفاي</string>
-    <string name="step_one_subtitle">على الجهاز الآخر، اتصل بهذه الشبكة أو امسح رمز QR للانضمام تلقائياً</string>
-    <string name="wifi_ssid_label">اسم الشبكة (Wi-Fi)</string>
-    <string name="wifi_password_label">كلمة السر</string>
-    <string name="copy_action">نسخ</string>
-    <string name="copied_feedback">تم النسخ</string>
-    <string name="wifi_qr_caption">امسح للاتصال بالوايفاي تلقائياً</string>
+    <!-- Smart Video Sniffer & Player -->
+    <string name="video_sniffer_fab_cd">Detected videos (%1$d)</string>
+    <string name="detected_videos_title">Detected Videos</string>
+    <string name="detected_videos_subtitle">Streams &amp; media found on this page</string>
+    <string name="play_in_browser_player">Play in Player</string>
+    <string name="download_video">Download</string>
+    <string name="no_videos_detected">No videos detected on this page yet.</string>
+    <string name="video_playing_banner">Video stream ready</string>
+    <string name="open_player_action">Open Player</string>
+    <string name="floating_player_label">Player</string>
 
-    <string name="step_two_title">٢. افتح رابط التنزيل في المتصفح</string>
-    <string name="step_two_subtitle">بعد الاتصال بالوايفاي، افتح الرابط التالي في متصفح الجهاز الآخر لتنزيل الملفات</string>
-    <string name="download_link_label">رابط الموقع</string>
-    <string name="open_in_browser">معاينة</string>
-    <string name="share_info_button">مشاركة التفاصيل</string>
-    <string name="url_qr_caption">امسح لفتح موقع التنزيل</string>
+    <string name="player_title">Super Video Player</string>
+    <string name="player_play">Play</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_rewind_10">Rewind 10s</string>
+    <string name="player_forward_10">Forward 10s</string>
+    <string name="player_speed">Speed</string>
+    <string name="player_fullscreen">Toggle Fullscreen</string>
+    <string name="player_mute">Mute / Unmute</string>
+    <string name="player_download_btn">Download Video</string>
+    <string name="player_buffering">Loading stream…</string>
+    <string name="player_error">Could not play this video stream. Try downloading instead.</string>
+    <string name="player_rotate_screen">Rotate Screen</string>
+    <string name="player_lock_touch">Lock Touch</string>
+    <string name="player_unlock_touch">Tap to unlock controls</string>
+    <string name="player_touch_locked_msg">Touch controls locked</string>
+    <string name="player_pip">Picture-in-Picture</string>
+    <string name="player_snapshot">Snapshot</string>
+    <string name="player_snapshot_saved">Snapshot saved to Pictures</string>
+    <string name="player_snapshot_failed">Unable to capture video frame</string>
+    <string name="player_brightness_label">Brightness</string>
+    <string name="player_volume_label">Volume</string>
+    <string name="player_speed_2x_boost">2x Speed</string>
+    <string name="player_loop">Loop Video</string>
+    <string name="player_loop_on_msg">Loop repeat enabled</string>
+    <string name="player_loop_off_msg">Loop repeat disabled</string>
+    <string name="watch_in_browser_player">Watch in Browser Player</string>
+    <string name="exit_fullscreen">Exit Fullscreen</string>
 
-    <string name="hotspot_fallback_title">تعذر تشغيل نقطة الاتصال التلقائية</string>
-    <string name="open_hotspot_settings">فتح إعدادات نقطة الاتصال</string>
-    <string name="retry_hotspot">إعادة المحاولة</string>
+    <!-- Downloads Screen -->
+    <string name="downloads_title">Downloads</string>
+    <string name="download_folder_label">Save Location</string>
+    <string name="change_folder">Change</string>
+    <string name="downloads_empty_title">No Downloads Yet</string>
+    <string name="downloads_empty_body">Downloaded files and captured videos will appear here for quick access and sharing.</string>
+    <string name="status_queued">Queued…</string>
+    <string name="status_downloading">Downloading…</string>
+    <string name="status_paused">Paused</string>
+    <string name="status_completed">Completed</string>
+    <string name="status_failed">Failed</string>
+    <string name="open_file">Open</string>
+    <string name="share_file">Share</string>
+    <string name="pause_download">Pause</string>
+    <string name="resume_download">Resume</string>
+    <string name="retry_download">Retry</string>
+    <string name="delete_download">Delete</string>
+    <string name="download_started_msg">Downloading %1$s…</string>
+    <string name="download_completed_msg">Downloaded: %1$s</string>
+    <string name="download_failed_msg">Download failed: %1$s</string>
+    <string name="download_confirm_title">Download File?</string>
+    <string name="download_confirm_size_label">File size: %1$s</string>
+    <string name="download_confirm_folder_label">Save to: %1$s</string>
+    <string name="download_size_checking">Checking size…</string>
+    <string name="download_size_unknown">Unknown size</string>
+    <string name="download_eta_remaining">%1$s remaining</string>
+    <string name="download_notif_channel_progress">Active Downloads</string>
+    <string name="download_notif_channel_done">Completed Downloads</string>
+    <string name="download_notif_started">Download started</string>
+    <string name="download_notif_paused">Download paused</string>
+    <string name="download_notif_completed">Download complete</string>
+    <string name="download_notif_failed">Download failed</string>
+    <string name="download_invalid_url">Cannot download this link format.</string>
+    <string name="no_app_to_open">No installed app can open this file type.</string>
+    <string name="storage_permission_title">Storage Permission Needed</string>
+    <string name="storage_permission_body">Grant storage permission to save downloaded files to your Downloads folder.</string>
+    <string name="grant_permission">Allow</string>
+    <string name="cancel">Cancel</string>
 
-    <string name="transfers_title">حالة التنزيل والملفات</string>
-    <string name="downloads_count_label">عمليات التنزيل</string>
-    <string name="shared_files_count_label">الملفات المتاحة</string>
-    <string name="stop_sharing_button">إيقاف نقطة الاتصال والرابط</string>
-    <string name="add_more_files">إضافة ملفات</string>
+    <!-- Settings Screen -->
+    <string name="settings_title">Browser Settings</string>
+    <string name="section_appearance">Appearance &amp; Language</string>
+    <string name="theme_setting_title">App Theme</string>
+    <string name="theme_system">System Default</string>
+    <string name="theme_light">Light Mode</string>
+    <string name="theme_dark">Dark Mode</string>
+    <string name="language_setting_title">App Language</string>
+    <string name="language_arabic">العربية</string>
+    <string name="language_english">English</string>
 
-    <!-- Permissions -->
-    <string name="permission_needed_title">إذن الوصول للأجهزة القريبة</string>
-    <string name="permission_needed_body">يحتاج التطبيق لإذن أجهزة الوايفاي القريبة لإنشاء نقطة الاتصال المحلية ومشاركة الملفات مع الطرف الآخر.</string>
-    <string name="grant_permission">منح الإذن</string>
+    <string name="section_privacy">Ad Blocker &amp; Privacy</string>
+    <string name="enable_ad_blocker">Enable Ad Blocker</string>
+    <string name="enable_ad_blocker_desc">Block ad networks, trackers, and overlays</string>
+    <string name="block_popups">Block Pop-ups</string>
+    <string name="block_popups_desc">Prevent websites from opening unwanted pop-up windows</string>
+    <string name="ask_before_popups">Ask Before Opening Pop-ups</string>
+    <string name="ask_before_popups_desc">Show a confirmation prompt before opening pop-up windows or redirects</string>
+    <string name="search_engine_title">Search Engine</string>
+    <string name="allowlisted_sites_title">Allowlisted Sites</string>
+    <string name="allowlisted_sites_count">%1$d site(s) exempted from Ad Blocker</string>
+    <string name="allowlisted_sites_empty">No allowlisted sites yet. You can exempt a site from the Ad Shield icon in the top bar.</string>
+    <string name="remove_site">Remove</string>
 
-    <!-- Foreground Service Notification -->
-    <string name="notification_channel_name">خدمة مشاركة الملفات</string>
-    <string name="notification_channel_desc">تُبقي نقطة الاتصال وموقع التنزيل قيد التشغيل أثناء نقل الملفات</string>
-    <string name="notification_title">نقطة مشاركة الملفات نشطة</string>
-    <string name="notification_stop_action">إيقاف المشاركة</string>
+    <string name="section_media_downloads">Video &amp; Downloads</string>
+    <string name="enable_video_downloader">Enable Video Downloader</string>
+    <string name="enable_video_downloader_desc">Detect downloadable video streams while browsing</string>
+    <string name="default_desktop_mode">Default to Desktop Mode</string>
+    <string name="default_desktop_mode_desc">Request desktop websites for new tabs by default</string>
+    <string name="download_path_title">Download Path</string>
+    <string name="choose_custom_folder">Choose Custom Folder…</string>
+    <string name="preset_downloads">Downloads / SuperBrowser</string>
+    <string name="preset_movies">Movies / SuperBrowser</string>
+    <string name="preset_documents">Documents / SuperBrowser</string>
+    <string name="custom_folder_label">Custom: %1$s</string>
+
+    <string name="section_data">Storage &amp; Cache</string>
+    <string name="clear_browsing_data">Clear Browsing Data &amp; Cache</string>
+    <string name="clear_browsing_data_desc">Clear cookies, WebView cache, form data, and site storage</string>
+    <string name="clear_data_confirm_title">Clear Browsing Data?</string>
+    <string name="clear_data_confirm_body">This will clear cached pages, cookies, and web storage across all sites. Your downloaded files and settings will remain intact.</string>
+    <string name="clear_confirm_button">Clear Now</string>
+    <string name="data_cleared_msg">Browsing data and cache cleared</string>
+
+    <!-- Bookmarks & History -->
+    <string name="bookmarks_title">Bookmarks</string>
+    <string name="bookmarks_empty_title">No Bookmarks Yet</string>
+    <string name="bookmarks_empty_body">Tap the star icon in the browser menu to save your favorite websites here.</string>
+    <string name="history_title">Browsing History</string>
+    <string name="clear_history">Clear History</string>
+    <string name="history_cleared_msg">Browsing history cleared</string>
+    <string name="history_empty_title">No History Yet</string>
+    <string name="history_empty_body">Websites you visit in standard tabs will appear here.</string>
 </resources>

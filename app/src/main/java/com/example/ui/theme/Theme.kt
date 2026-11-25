@@ -12,20 +12,22 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import com.example.model.AppLanguage
+import com.example.model.ThemeMode
 
 private val DarkColorScheme = darkColorScheme(
     primary = CyanPrimaryDark,
     onPrimary = OnCyanPrimaryDark,
     primaryContainer = CyanContainerDark,
     onPrimaryContainer = OnCyanContainerDark,
-    secondary = MintSecondaryDark,
-    onSecondary = OnMintSecondaryDark,
-    secondaryContainer = MintContainerDark,
-    onSecondaryContainer = OnMintSecondaryContainerDark,
-    tertiary = AmberTertiaryDark,
-    onTertiary = OnAmberTertiaryDark,
-    tertiaryContainer = AmberContainerDark,
-    onTertiaryContainer = OnAmberContainerDark,
+    secondary = ShieldEmeraldDark,
+    onSecondary = OnShieldEmeraldDark,
+    secondaryContainer = ShieldContainerDark,
+    onSecondaryContainer = OnShieldContainerDark,
+    tertiary = VideoVioletDark,
+    onTertiary = OnVideoVioletDark,
+    tertiaryContainer = VideoContainerDark,
+    onTertiaryContainer = OnVideoContainerDark,
     background = DarkBackground,
     onBackground = DarkOnSurface,
     surface = DarkSurface,
@@ -33,21 +35,22 @@ private val DarkColorScheme = darkColorScheme(
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkOnSurfaceVariant,
     outline = DarkOutline,
+    error = ErrorRedDark,
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = CyanPrimaryLight,
-    onPrimary = OnCyanPrimaryLight,
-    primaryContainer = CyanContainerLight,
-    onPrimaryContainer = OnCyanContainerLight,
-    secondary = MintSecondaryLight,
-    onSecondary = OnMintSecondaryLight,
-    secondaryContainer = MintContainerLight,
-    onSecondaryContainer = OnMintSecondaryContainerLight,
-    tertiary = AmberTertiaryLight,
-    onTertiary = OnAmberTertiaryLight,
-    tertiaryContainer = AmberContainerLight,
-    onTertiaryContainer = OnAmberContainerLight,
+    primary = CobaltPrimaryLight,
+    onPrimary = OnCobaltPrimaryLight,
+    primaryContainer = CobaltContainerLight,
+    onPrimaryContainer = OnCobaltContainerLight,
+    secondary = ShieldEmeraldLight,
+    onSecondary = OnShieldEmeraldLight,
+    secondaryContainer = ShieldContainerLight,
+    onSecondaryContainer = OnShieldContainerLight,
+    tertiary = VideoVioletLight,
+    onTertiary = OnVideoVioletLight,
+    tertiaryContainer = VideoContainerLight,
+    onTertiaryContainer = OnVideoContainerLight,
     background = LightBackground,
     onBackground = LightOnSurface,
     surface = LightSurface,
@@ -55,14 +58,22 @@ private val LightColorScheme = lightColorScheme(
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = LightOnSurfaceVariant,
     outline = LightOutline,
+    error = ErrorRedLight,
 )
 
 @Composable
-fun MyApplicationTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
+fun SuperBrowserTheme(
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
+    language: AppLanguage = AppLanguage.ARABIC,
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val darkTheme = when (themeMode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+    }
+
     val colorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
             val context = LocalContext.current
@@ -72,7 +83,13 @@ fun MyApplicationTheme(
         else -> LightColorScheme
     }
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    val layoutDirection = if (language == AppLanguage.ARABIC) {
+        LayoutDirection.Rtl
+    } else {
+        LayoutDirection.Ltr
+    }
+
+    CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

@@ -1,0 +1,149 @@
+package com.example.data
+
+import android.content.Context
+import com.example.model.AppLanguage
+import com.example.model.BrowserSettings
+import com.example.model.DownloadLocationPreset
+import com.example.model.SearchEngine
+import com.example.model.ThemeMode
+import com.example.util.LocaleHelper
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+
+class SettingsRepository(private val context: Context) {
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _settings = MutableStateFlow(loadSettings())
+    val settings: StateFlow<BrowserSettings> = _settings.asStateFlow()
+
+    private val _totalAdsBlocked = MutableStateFlow(prefs.getLong(KEY_TOTAL_ADS_BLOCKED, 0L))
+    val totalAdsBlocked: StateFlow<Long> = _totalAdsBlocked.asStateFlow()
+
+    private fun loadSettings(): BrowserSettings {
+        return BrowserSettings(
+            themeMode = ThemeMode.fromKey(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.key)),
+            language = LocaleHelper.getSavedLanguage(context),
+            adBlockerEnabled = prefs.getBoolean(KEY_AD_BLOCKER, true),
+            videoDownloaderEnabled = prefs.getBoolean(KEY_VIDEO_DOWNLOADER, true),
+            blockPopups = prefs.getBoolean(KEY_BLOCK_POPUPS, true),
+            askBeforePopups = prefs.getBoolean(KEY_ASK_BEFORE_POPUPS, true),
+            desktopModeDefault = prefs.getBoolean(KEY_DESKTOP_DEFAULT, false),
+            searchEngine = SearchEngine.fromKey(prefs.getString(KEY_SEARCH_ENGINE, SearchEngine.GOOGLE.key)),
+            downloadLocationPreset = DownloadLocationPreset.fromKey(
+                prefs.getString(KEY_DOWNLOAD_PRESET, DownloadLocationPreset.PUBLIC_DOWNLOADS.key),
+            ),
+            customDownloadTreeUri = prefs.getString(KEY_CUSTOM_DOWNLOAD_URI, null),
+            customDownloadDisplayName = prefs.getString(KEY_CUSTOM_DOWNLOAD_NAME, null),
+            allowlistedHosts = prefs.getStringSet(KEY_ALLOWLISTED_HOSTS, emptySet())?.toSet() ?: emptySet(),
+        )
+    }
+
+    fun setThemeMode(mode: ThemeMode) {
+        prefs.edit().putString(KEY_THEME_MODE, mode.key).apply()
+        _settings.update { it.copy(themeMode = mode) }
+    }
+
+    fun setLanguage(language: AppLanguage) {
+        LocaleHelper.saveLanguage(context, language)
+        _settings.update { it.copy(language = language) }
+    }
+
+    fun setAdBlockerEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_AD_BLOCKER, enabled).apply()
+        _settings.update { it.copy(adBlockerEnabled = enabled) }
+    }
+
+    fun setVideoDownloaderEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_VIDEO_DOWNLOADER, enabled).apply()
+        _settings.update { it.copy(videoDownloaderEnabled = enabled) }
+    }
+
+    fun setBlockPopups(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_BLOCK_POPUPS, enabled).apply()
+        _settings.update { it.copy(blockPopups = enabled) }
+    }
+
+    fun setAskBeforePopups(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_ASK_BEFORE_POPUPS, enabled).apply()
+        _settings.update { it.copy(askBeforePopups = enabled) }
+    }
+
+    fun setDesktopModeDefault(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_DESKTOP_DEFAULT, enabled).apply()
+        _settings.update { it.copy(desktopModeDefault = enabled) }
+    }
+
+    fun setSearchEngine(engine: SearchEngine) {
+        prefs.edit().putString(KEY_SEARCH_ENGINE, engine.key).apply()
+        _settings.update { it.copy(searchEngine = engine) }
+    }
+
+    fun setDownloadLocationPreset(preset: DownloadLocationPreset) {
+        prefs.edit().putString(KEY_DOWNLOAD_PRESET, preset.key).apply()
+        _settings.update { it.copy(downloadLocationPreset = preset) }
+    }
+
+    fun setCustomDownloadFolder(treeUri: String, displayName: String) {
+        prefs.edit()
+            .putString(KEY_DOWNLOAD_PRESET, DownloadLocationPreset.CUSTOM_SAF.key)
+            .putString(KEY_CUSTOM_DOWNLOAD_URI, treeUri)
+            .putString(KEY_CUSTOM_DOWNLOAD_NAME, displayName)
+            .apply()
+        _settings.update {
+            it.copy(
+                downloadLocationPreset = DownloadLocationPreset.CUSTOM_SAF,
+                customDownloadTreeUri = treeUri,
+                customDownloadDisplayName = displayName,
+            )
+        }
+    }
+
+    fun toggleAllowlistHost(host: String) {
+        val normalized = host.trim().lowercase().removePrefix("www.")
+        if (normalized.isEmpty()) return
+        val current = _settings.value.allowlistedHosts.toMutableSet()
+        if (!current.add(normalized)) {
+            current.remove(normalized)
+        }
+        prefs.edit().putStringSet(KEY_ALLOWLISTED_HOSTS, current).apply()
+        _settings.update { it.copy(allowlistedHosts = current) }
+    }
+
+    fun removeAllowlistedHost(host: String) {
+        val current = _settings.value.allowlistedHosts.toMutableSet()
+        if (current.remove(host)) {
+            prefs.edit().putStringSet(KEY_ALLOWLISTED_HOSTS, current).apply()
+            _settings.update { it.copy(allowlistedHosts = current) }
+        }
+    }
+
+    fun incrementTotalAdsBlocked() {
+        val updated = _totalAdsBlocked.value + 1L
+        _totalAdsBlocked.value = updated
+        if (updated % 5L == 0L || updated <= 10L) {
+            prefs.edit().putLong(KEY_TOTAL_ADS_BLOCKED, updated).apply()
+        }
+    }
+
+    fun flushStats() {
+        prefs.edit().putLong(KEY_TOTAL_ADS_BLOCKED, _totalAdsBlocked.value).apply()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "super_browser_prefs"
+        private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_AD_BLOCKER = "ad_blocker_enabled"
+        private const val KEY_VIDEO_DOWNLOADER = "video_downloader_enabled"
+        private const val KEY_BLOCK_POPUPS = "block_popups"
+        private const val KEY_ASK_BEFORE_POPUPS = "ask_before_popups"
+        private const val KEY_DESKTOP_DEFAULT = "desktop_mode_default"
+        private const val KEY_SEARCH_ENGINE = "search_engine"
+        private const val KEY_DOWNLOAD_PRESET = "download_preset"
+        private const val KEY_CUSTOM_DOWNLOAD_URI = "custom_download_uri"
+        private const val KEY_CUSTOM_DOWNLOAD_NAME = "custom_download_name"
+        private const val KEY_ALLOWLISTED_HOSTS = "allowlisted_hosts"
+        private const val KEY_TOTAL_ADS_BLOCKED = "total_ads_blocked"
+    }
+}

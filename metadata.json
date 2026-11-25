@@ -1,6 +1,6 @@
 {
-  "name": "نقل سريع",
-  "description": "مشاركة التطبيقات والصور والفيديو والموسيقى عبر نقطة اتصال واي فاي وموقع تنزيل محلي",
+  "name": "Super Browser",
+  "description": "Fast, privacy-first native Android browser with multi-tab browsing, built-in ad blocker, smart video sniffer, custom Media3 video player, and configurable downloads.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

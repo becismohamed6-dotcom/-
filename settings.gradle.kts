@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "QuickShare"
+rootProject.name = "SuperBrowser"
 
 include(":app")
