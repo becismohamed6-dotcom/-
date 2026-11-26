@@ -26,11 +26,14 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.Article
 import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DesktopWindows
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.FindInPage
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Lock
@@ -101,6 +104,9 @@ fun BrowserTopBar(
     onToggleBookmark: () -> Unit,
     onShareLink: () -> Unit,
     onToggleDesktopMode: () -> Unit,
+    onFindInPage: () -> Unit,
+    onToggleReaderMode: () -> Unit,
+    onReloadWithoutCache: () -> Unit,
     onNewIncognitoTab: () -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -514,6 +520,73 @@ fun BrowserTopBar(
                             },
                             modifier = Modifier.testTag("menu_desktop_mode_item"),
                         )
+
+                        if (!tab.isHomePage) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.find_in_page)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.FindInPage,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onFindInPage()
+                                },
+                                modifier = Modifier.testTag("menu_find_in_page_item"),
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.reader_view)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Article,
+                                        contentDescription = null,
+                                        tint = if (tab.isReaderMode) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                },
+                                trailingIcon = {
+                                    Icon(
+                                        imageVector = if (tab.isReaderMode) {
+                                            Icons.Rounded.CheckCircle
+                                        } else {
+                                            Icons.Rounded.RadioButtonUnchecked
+                                        },
+                                        contentDescription = null,
+                                        tint = if (tab.isReaderMode) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onToggleReaderMode()
+                                },
+                                modifier = Modifier.testTag("menu_reader_view_item"),
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.reload_without_cache)) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Cached,
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onReloadWithoutCache()
+                                },
+                                modifier = Modifier.testTag("menu_reload_no_cache_item"),
+                            )
+                        }
 
                         DropdownMenuItem(
                             text = {

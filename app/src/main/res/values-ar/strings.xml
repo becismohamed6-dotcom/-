@@ -200,4 +200,45 @@
     <string name="history_cleared_msg">تم مسح سجل التصفح</string>
     <string name="history_empty_title">السجل فارغ</string>
     <string name="history_empty_body">ستظهر هنا المواقع التي تزورها في التبويبات العادية.</string>
+
+    <!-- Find in Page -->
+    <string name="find_in_page">البحث في الصفحة</string>
+    <string name="find_in_page_hint">ابحث عن نص داخل الصفحة…</string>
+    <string name="find_prev_cd">النتيجة السابقة</string>
+    <string name="find_next_cd">النتيجة التالية</string>
+    <string name="find_match_count">%1$d/%2$d</string>
+
+    <!-- Reader View -->
+    <string name="reader_view">وضع القراءة</string>
+    <string name="reader_view_exit">خروج من القراءة</string>
+    <string name="reader_view_badge">القراءة المبسطة</string>
+    <string name="reader_view_unavailable">لم يتم العثور على محتوى مقالي مناسب للقراءة في هذه الصفحة.</string>
+    <string name="reader_font_decrease">تصغير الخط</string>
+    <string name="reader_font_increase">تكبير الخط</string>
+
+    <!-- Speed Dial / Bookmarks Shortcuts -->
+    <string name="bookmark_shortcuts_title">اختصارات المفضلة</string>
+
+    <!-- Downloads Live Speed & Play Video -->
+    <string name="download_play_in_player">تشغيل</string>
+    <string name="restricted_site_video_notice">تقيّد منصات البث المحمية (مثل يوتيوب) استخراج الروابط المباشرة وتشفّر البث، بينما يتم دعم مواقع الفيديو المباشر (MP4 و HLS).</string>
+
+    <!-- Player Resume & Aspect Ratio -->
+    <string name="player_aspect_ratio">أبعاد العرض</string>
+    <string name="player_aspect_fit">ملائمة</string>
+    <string name="player_aspect_fill">ملء الشاشة</string>
+    <string name="player_aspect_zoom">تكبير</string>
+    <string name="player_resumed_from">تمت المتابعة من %1$s</string>
+    <string name="player_start_over">من البداية</string>
+
+    <!-- Custom DNS -->
+    <string name="custom_dns_title">DNS مخصص</string>
+    <string name="custom_dns_desc">استخدام خادم DNS مخصص لخصوصية أعلى أثناء التصفح والتحميل</string>
+    <string name="custom_dns_address_label">عنوان خادم DNS / DoH</string>
+    <string name="custom_dns_address_hint">مثال: 1.1.1.1 أو https://dns.google/dns-query</string>
+    <string name="custom_dns_preset_custom">مخصص</string>
+    <string name="custom_dns_saved_msg">تم تحديث إعدادات DNS المخصص</string>
+    <string name="save">حفظ</string>
+    <string name="reload_without_cache">إعادة التحميل بدون ذاكرة مؤقتة</string>
+    <string name="stream_only_no_download">بث مباشر فقط (التحميل المباشر غير متاح)</string>
 </resources>

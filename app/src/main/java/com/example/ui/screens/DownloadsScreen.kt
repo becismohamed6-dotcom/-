@@ -73,6 +73,7 @@ fun DownloadsScreen(
     onOpenSettingsForPath: () -> Unit,
     onOpenFile: (DownloadItem) -> Intent?,
     onShareFile: (DownloadItem) -> Intent?,
+    onPlayInPlayer: (DownloadItem) -> Unit,
     onPauseDownload: (DownloadItem) -> Unit,
     onResumeDownload: (DownloadItem) -> Unit,
     onRetryDownload: (DownloadItem) -> Unit,
@@ -228,6 +229,7 @@ fun DownloadsScreen(
                                     .onFailure { onShowMessage(noAppMsg) }
                             }
                         },
+                        onPlayInPlayer = { onPlayInPlayer(item) },
                         onPause = { onPauseDownload(item) },
                         onResume = { onResumeDownload(item) },
                         onRetry = { onRetryDownload(item) },
@@ -244,6 +246,7 @@ private fun DownloadItemCard(
     item: DownloadItem,
     onOpen: () -> Unit,
     onShare: () -> Unit,
+    onPlayInPlayer: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onRetry: () -> Unit,
@@ -314,6 +317,11 @@ private fun DownloadItemCard(
                         }
                         DownloadStatus.DOWNLOADING -> {
                             val downloaded = UrlUtils.formatBytes(item.downloadedBytes)
+                            val speedPart = if (item.speedBytesPerSec > 0L) {
+                                " • ${UrlUtils.formatSpeed(item.speedBytesPerSec)}"
+                            } else {
+                                ""
+                            }
                             if (item.totalBytes > 0L) {
                                 val pct = if (item.progressPercent >= 0) {
                                     item.progressPercent
@@ -326,9 +334,9 @@ private fun DownloadItemCard(
                                 } else {
                                     ""
                                 }
-                                "$downloaded / $total ($pct%)$etaPart"
+                                "$downloaded / $total ($pct%)$speedPart$etaPart"
                             } else {
-                                "${stringResource(R.string.status_downloading)} ($downloaded)"
+                                "${stringResource(R.string.status_downloading)} ($downloaded)$speedPart"
                             }
                         }
                         DownloadStatus.PAUSED -> {
@@ -451,43 +459,104 @@ private fun DownloadItemCard(
                     Text(stringResource(R.string.resume_download))
                 }
             } else if (item.status == DownloadStatus.COMPLETED) {
+                val isPlayableVideo = UrlUtils.isVideoFileNameOrMime(item.fileName, item.mimeType) &&
+                    !item.localUriString.isNullOrBlank()
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Button(
-                        onClick = onOpen,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("open_download_${item.id}"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.open_file))
-                    }
-                    FilledTonalButton(
-                        onClick = onShare,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("share_download_${item.id}"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Share,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(stringResource(R.string.share_file))
+                    if (isPlayableVideo) {
+                        Button(
+                            onClick = onPlayInPlayer,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("play_download_${item.id}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.PlayArrow,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.download_play_in_player),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        FilledTonalButton(
+                            onClick = onOpen,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("open_download_${item.id}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.open_file),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        FilledTonalButton(
+                            onClick = onShare,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("share_download_${item.id}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.share_file),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    } else {
+                        Button(
+                            onClick = onOpen,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("open_download_${item.id}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.open_file))
+                        }
+                        FilledTonalButton(
+                            onClick = onShare,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("share_download_${item.id}"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.share_file))
+                        }
                     }
                 }
             } else if (item.status == DownloadStatus.FAILED) {
-                FilledTonalButton(
+                Button(
                     onClick = onRetry,
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("retry_download_${item.id}"),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Refresh,

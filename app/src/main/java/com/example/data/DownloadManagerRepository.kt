@@ -12,6 +12,7 @@ import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
 import com.example.model.BrowserSettings
+import com.example.model.DnsPreset
 import com.example.model.DownloadItem
 import com.example.model.DownloadLocationPreset
 import com.example.model.DownloadStatus
@@ -28,6 +29,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okhttp3.Call
+import okhttp3.Dns
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -36,6 +38,9 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.OutputStream
+import java.net.InetAddress
+import java.net.URLEncoder
+import java.nio.charset.StandardCharsets
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -50,7 +55,34 @@ class DownloadManagerRepository(context: Context) {
     private val notifier = DownloadNotificationHelper(appContext)
     private val partsDir = File(appContext.filesDir, "download_parts").apply { mkdirs() }
 
+    @Volatile
+    private var customDnsEnabled: Boolean = false
+
+    @Volatile
+    private var activeDnsPreset: DnsPreset = DnsPreset.CLOUDFLARE
+
+    @Volatile
+    private var customDnsAddress: String = DnsPreset.CLOUDFLARE.address
+
+    private val dohLookupClient = OkHttpClient.Builder()
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .readTimeout(3, TimeUnit.SECONDS)
+        .build()
+
+    private val customOkHttpDns = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> {
+            if (customDnsEnabled) {
+                val resolved = resolveViaCustomDohOrNull(hostname)
+                if (resolved.isNotEmpty()) {
+                    return resolved
+                }
+            }
+            return Dns.SYSTEM.lookup(hostname)
+        }
+    }
+
     private val httpClient = OkHttpClient.Builder()
+        .dns(customOkHttpDns)
         .followRedirects(true)
         .followSslRedirects(true)
         .connectTimeout(20, TimeUnit.SECONDS)
@@ -63,6 +95,58 @@ class DownloadManagerRepository(context: Context) {
 
     private val _downloads = MutableStateFlow(loadPersistedDownloads())
     val downloads: StateFlow<List<DownloadItem>> = _downloads.asStateFlow()
+
+    fun updateDnsSettings(settings: BrowserSettings) {
+        customDnsEnabled = settings.customDnsEnabled
+        activeDnsPreset = settings.dnsPreset
+        customDnsAddress = settings.customDnsAddress.trim()
+    }
+
+    private fun resolveViaCustomDohOrNull(hostname: String): List<InetAddress> {
+        return try {
+            val dohEndpoint = resolveDohEndpoint() ?: return emptyList()
+            val encodedHost = URLEncoder.encode(hostname, StandardCharsets.UTF_8.name())
+            val separator = if (dohEndpoint.contains('?')) '&' else '?'
+            val url = "$dohEndpoint${separator}name=$encodedHost&type=A"
+            val req = Request.Builder()
+                .url(url)
+                .header("Accept", "application/dns-json")
+                .build()
+            dohLookupClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) return emptyList()
+                val bodyStr = resp.body?.string() ?: return emptyList()
+                val json = JSONObject(bodyStr)
+                val answers = json.optJSONArray("Answer") ?: return emptyList()
+                buildList {
+                    for (i in 0 until answers.length()) {
+                        val ans = answers.optJSONObject(i) ?: continue
+                        if (ans.optInt("type", -1) == 1) {
+                            val ip = ans.optString("data").trim()
+                            if (ip.isNotEmpty()) {
+                                runCatching { add(InetAddress.getByName(ip)) }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
+
+    private fun resolveDohEndpoint(): String? {
+        val raw = customDnsAddress.trim()
+        if (raw.startsWith("https://", ignoreCase = true)) {
+            return raw
+        }
+        val preset = activeDnsPreset
+        if (preset != DnsPreset.CUSTOM && preset.dohEndpoint != null) {
+            return preset.dohEndpoint
+        }
+        return DnsPreset.entries.firstOrNull {
+            it != DnsPreset.CUSTOM && it.address.equals(raw, ignoreCase = true)
+        }?.dohEndpoint
+    }
 
     suspend fun probeFileSize(
         url: String,

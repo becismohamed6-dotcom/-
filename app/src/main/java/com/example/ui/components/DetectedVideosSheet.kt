@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.Button
@@ -37,6 +38,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.AdBlockerEngine
 import com.example.model.DetectedVideo
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.util.UrlUtils
@@ -45,10 +47,13 @@ import com.example.util.UrlUtils
 @Composable
 fun DetectedVideosSheet(
     videos: List<DetectedVideo>,
+    isRestrictedSite: Boolean = false,
     onPlayInPlayer: (DetectedVideo) -> Unit,
     onDownloadVideo: (DetectedVideo) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val safeVideos = videos.filterNot { AdBlockerEngine.isAdUrl(it.url) }
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -88,7 +93,40 @@ fun DetectedVideosSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            if (videos.isEmpty()) {
+            if (isRestrictedSite) {
+                Card(
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f),
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = 12.dp)
+                        .testTag("restricted_video_notice"),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Text(
+                            text = stringResource(R.string.restricted_site_video_notice),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
+            }
+
+            if (safeVideos.isEmpty()) {
                 Text(
                     text = stringResource(R.string.no_videos_detected),
                     style = MaterialTheme.typography.bodyMedium,
@@ -99,7 +137,8 @@ fun DetectedVideosSheet(
                 LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    items(videos, key = { it.id }) { video ->
+                    items(safeVideos, key = { it.id }) { video ->
+                        val canDownload = video.isDownloadable && !AdBlockerEngine.isAdUrl(video.url)
                         Card(
                             shape = RoundedCornerShape(18.dp),
                             colors = CardDefaults.cardColors(
@@ -129,23 +168,25 @@ fun DetectedVideosSheet(
                                             color = MaterialTheme.colorScheme.onTertiary,
                                         )
                                     }
-                                    val sizeLabel = when {
-                                        video.isProbingSize -> stringResource(R.string.download_size_checking)
-                                        video.sizeBytes > 0L -> UrlUtils.formatBytes(video.sizeBytes)
-                                        else -> stringResource(R.string.download_size_unknown)
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(MaterialTheme.colorScheme.secondaryContainer)
-                                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                                    ) {
-                                        Text(
-                                            text = sizeLabel,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.Medium,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        )
+                                    if (canDownload) {
+                                        val sizeLabel = when {
+                                            video.isProbingSize -> stringResource(R.string.download_size_checking)
+                                            video.sizeBytes > 0L -> UrlUtils.formatBytes(video.sizeBytes)
+                                            else -> stringResource(R.string.download_size_unknown)
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(MaterialTheme.colorScheme.secondaryContainer)
+                                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                        ) {
+                                            Text(
+                                                text = sizeLabel,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Medium,
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                            )
+                                        }
                                     }
                                     Text(
                                         text = video.title,
@@ -157,9 +198,17 @@ fun DetectedVideosSheet(
                                 }
 
                                 Text(
-                                    text = video.url,
+                                    text = if (video.isBlobStream || !canDownload) {
+                                        stringResource(R.string.stream_only_no_download)
+                                    } else {
+                                        video.url
+                                    },
                                     style = MaterialTheme.typography.bodySmall.copy(
-                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontFamily = if (video.isBlobStream || !canDownload) {
+                                            MaterialTheme.typography.bodySmall.fontFamily
+                                        } else {
+                                            JetBrainsMonoFontFamily
+                                        },
                                     ),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 2,
@@ -189,23 +238,25 @@ fun DetectedVideosSheet(
                                         )
                                     }
 
-                                    Button(
-                                        onClick = { onDownloadVideo(video) },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("video_download_button"),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Download,
-                                            contentDescription = null,
-                                            modifier = Modifier.size(18.dp),
-                                        )
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text(
-                                            text = stringResource(R.string.download_video),
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                        )
+                                    if (canDownload) {
+                                        Button(
+                                            onClick = { onDownloadVideo(video) },
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .testTag("video_download_button"),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Download,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(18.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(
+                                                text = stringResource(R.string.download_video),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
                                 }
                             }

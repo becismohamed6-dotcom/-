@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DesktopWindows
+import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LightMode
@@ -49,6 +50,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -69,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.AppLanguage
 import com.example.model.BrowserSettings
+import com.example.model.DnsPreset
 import com.example.model.DownloadLocationPreset
 import com.example.model.SearchEngine
 import com.example.model.ThemeMode
@@ -88,6 +91,9 @@ fun SettingsScreen(
     onSelectSearchEngine: (SearchEngine) -> Unit,
     onSelectDownloadPreset: (DownloadLocationPreset) -> Unit,
     onPickCustomFolder: () -> Unit,
+    onToggleCustomDns: (Boolean) -> Unit,
+    onSelectDnsPreset: (DnsPreset) -> Unit,
+    onSaveCustomDnsAddress: (String) -> Unit,
     onRemoveAllowlistedHost: (String) -> Unit,
     onClearBrowsingData: () -> Unit,
     onBack: () -> Unit,
@@ -97,6 +103,9 @@ fun SettingsScreen(
 
     var showAllowlistDialog by remember { mutableStateOf(false) }
     var showClearDataConfirm by remember { mutableStateOf(false) }
+    var dnsAddressDraft by remember(settings.customDnsAddress) {
+        mutableStateOf(settings.customDnsAddress)
+    }
 
     Column(
         modifier = modifier
@@ -321,6 +330,65 @@ fun SettingsScreen(
                                     label = { Text(engine.displayName) },
                                     modifier = Modifier.testTag("search_engine_${engine.key}"),
                                 )
+                            }
+                        }
+
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
+                        SettingsSwitchRow(
+                            icon = Icons.Rounded.Dns,
+                            title = stringResource(R.string.custom_dns_title),
+                            subtitle = stringResource(R.string.custom_dns_desc),
+                            checked = settings.customDnsEnabled,
+                            onCheckedChange = onToggleCustomDns,
+                            testTag = "settings_custom_dns_switch",
+                        )
+
+                        if (settings.customDnsEnabled) {
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                DnsPreset.entries.forEach { preset ->
+                                    val labelText = if (preset == DnsPreset.CUSTOM) {
+                                        stringResource(R.string.custom_dns_preset_custom)
+                                    } else {
+                                        preset.displayName
+                                    }
+                                    FilterChip(
+                                        selected = settings.dnsPreset == preset,
+                                        onClick = { onSelectDnsPreset(preset) },
+                                        label = { Text(labelText) },
+                                        modifier = Modifier.testTag("dns_preset_${preset.key}"),
+                                    )
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OutlinedTextField(
+                                    value = dnsAddressDraft,
+                                    onValueChange = { dnsAddressDraft = it },
+                                    singleLine = true,
+                                    label = { Text(stringResource(R.string.custom_dns_address_label)) },
+                                    placeholder = { Text(stringResource(R.string.custom_dns_address_hint)) },
+                                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("custom_dns_address_input"),
+                                )
+                                Button(
+                                    onClick = { onSaveCustomDnsAddress(dnsAddressDraft) },
+                                    enabled = dnsAddressDraft.isNotBlank(),
+                                    modifier = Modifier.testTag("save_custom_dns_button"),
+                                ) {
+                                    Text(stringResource(R.string.save))
+                                }
                             }
                         }
                     }

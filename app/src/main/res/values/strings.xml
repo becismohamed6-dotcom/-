@@ -200,4 +200,45 @@
     <string name="history_cleared_msg">Browsing history cleared</string>
     <string name="history_empty_title">No History Yet</string>
     <string name="history_empty_body">Websites you visit in standard tabs will appear here.</string>
+
+    <!-- Find in Page -->
+    <string name="find_in_page">Find in page</string>
+    <string name="find_in_page_hint">Search text on this page…</string>
+    <string name="find_prev_cd">Previous match</string>
+    <string name="find_next_cd">Next match</string>
+    <string name="find_match_count">%1$d/%2$d</string>
+
+    <!-- Reader View -->
+    <string name="reader_view">Reader View</string>
+    <string name="reader_view_exit">Exit Reader</string>
+    <string name="reader_view_badge">Reader Mode</string>
+    <string name="reader_view_unavailable">No readable article content found on this page.</string>
+    <string name="reader_font_decrease">Decrease text size</string>
+    <string name="reader_font_increase">Increase text size</string>
+
+    <!-- Speed Dial / Bookmarks Shortcuts -->
+    <string name="bookmark_shortcuts_title">Favorite Shortcuts</string>
+
+    <!-- Downloads Live Speed & Play Video -->
+    <string name="download_play_in_player">Play</string>
+    <string name="restricted_site_video_notice">Protected streaming platforms (such as YouTube) encrypt or segment streams and restrict direct downloads. Standard MP4 and HLS video sites are supported.</string>
+
+    <!-- Player Resume & Aspect Ratio -->
+    <string name="player_aspect_ratio">Aspect Ratio</string>
+    <string name="player_aspect_fit">Fit</string>
+    <string name="player_aspect_fill">Fill</string>
+    <string name="player_aspect_zoom">Zoom</string>
+    <string name="player_resumed_from">Resumed from %1$s</string>
+    <string name="player_start_over">Start over</string>
+
+    <!-- Custom DNS -->
+    <string name="custom_dns_title">Custom DNS</string>
+    <string name="custom_dns_desc">Use a custom DNS resolver for browser downloads and privacy lookups</string>
+    <string name="custom_dns_address_label">DNS Server / DoH Address</string>
+    <string name="custom_dns_address_hint">e.g. 1.1.1.1 or https://dns.google/dns-query</string>
+    <string name="custom_dns_preset_custom">Custom</string>
+    <string name="custom_dns_saved_msg">Custom DNS updated</string>
+    <string name="save">Save</string>
+    <string name="reload_without_cache">Reload without cache</string>
+    <string name="stream_only_no_download">Stream only (direct download unavailable)</string>
 </resources>

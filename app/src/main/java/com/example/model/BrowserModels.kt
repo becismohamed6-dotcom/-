@@ -51,6 +51,24 @@ enum class DownloadLocationPreset(val key: String, val subFolder: String) {
     }
 }
 
+enum class DnsPreset(
+    val key: String,
+    val displayName: String,
+    val address: String,
+    val dohEndpoint: String?,
+) {
+    CLOUDFLARE("cloudflare", "Cloudflare", "1.1.1.1", "https://cloudflare-dns.com/dns-query"),
+    GOOGLE("google", "Google", "8.8.8.8", "https://dns.google/resolve"),
+    ADGUARD("adguard", "AdGuard", "94.140.14.14", "https://dns.adguard-dns.com/resolve"),
+    QUAD9("quad9", "Quad9", "9.9.9.9", "https://dns.quad9.net:5053/dns-query"),
+    CUSTOM("custom", "Custom", "", null);
+
+    companion object {
+        fun fromKey(key: String?): DnsPreset =
+            entries.firstOrNull { it.key == key } ?: CLOUDFLARE
+    }
+}
+
 data class BrowserSettings(
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val language: AppLanguage = AppLanguage.ARABIC,
@@ -64,6 +82,9 @@ data class BrowserSettings(
     val customDownloadTreeUri: String? = null,
     val customDownloadDisplayName: String? = null,
     val allowlistedHosts: Set<String> = emptySet(),
+    val customDnsEnabled: Boolean = false,
+    val dnsPreset: DnsPreset = DnsPreset.CLOUDFLARE,
+    val customDnsAddress: String = DnsPreset.CLOUDFLARE.address,
 )
 
 data class PendingPopupRequest(
@@ -88,6 +109,14 @@ data class DetectedVideo(
     val sizeBytes: Long = -1L,
     val isProbingSize: Boolean = false,
     val detectedAtMs: Long = System.currentTimeMillis(),
+    val videoWidth: Int = 0,
+    val videoHeight: Int = 0,
+    val durationSec: Double = 0.0,
+    val isActivelyPlaying: Boolean = false,
+    val qualityScore: Int = 0,
+    val pageUrl: String = "",
+    val isDownloadable: Boolean = true,
+    val isBlobStream: Boolean = false,
 )
 
 data class BrowserTab(
@@ -101,6 +130,7 @@ data class BrowserTab(
     val canGoForward: Boolean = false,
     val isDesktopMode: Boolean = false,
     val isIncognito: Boolean = false,
+    val isReaderMode: Boolean = false,
     val isSecure: Boolean = true,
     val blockedCountOnPage: Int = 0,
     val detectedVideos: List<DetectedVideo> = emptyList(),
@@ -109,6 +139,20 @@ data class BrowserTab(
         const val HOME_URL = "about:home"
     }
 }
+
+data class ReaderArticle(
+    val title: String,
+    val byline: String,
+    val siteHost: String,
+    val paragraphs: List<String>,
+)
+
+data class FindInPageState(
+    val visible: Boolean = false,
+    val query: String = "",
+    val activeMatch: Int = 0,
+    val totalMatches: Int = 0,
+)
 
 enum class DownloadStatus {
     QUEUED,

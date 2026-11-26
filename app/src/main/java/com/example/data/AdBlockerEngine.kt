@@ -118,6 +118,21 @@ object AdBlockerEngine {
         "adjust.com",
         "appsflyer.com",
         "kochava.com",
+        "imasdk.googleapis.com",
+        "pubads.g.doubleclick.net",
+        "innovid.com",
+        "flashtalking.com",
+        "adsafeprotected.com",
+        "moatpixel.com",
+        "brightroll.com",
+        "tremorhub.com",
+        "spotx.tv",
+        "springserve.com",
+        "aniview.com",
+        "connatix.com",
+        "vidible.tv",
+        "lkqd.net",
+        "stickyadstv.com",
     )
 
     private val adUrlSubstrings = listOf(
@@ -129,7 +144,42 @@ object AdBlockerEngine {
         "/banners/ad",
         "doubleclick",
         "googlesyndication",
+        "googleads",
+        "pubads",
+        "gampad",
+        "adsystem",
         "prebid",
+        "adurl=",
+        "ad_tag=",
+        "adtag=",
+        "vast_url=",
+        "imasdk",
+    )
+
+    private val adSubdomainPrefixes = listOf(
+        "ads.",
+        "ad.",
+        "adserver.",
+        "adservice.",
+        "vast.",
+        "vpaid.",
+        "preroll.",
+        "midroll.",
+        "postroll.",
+        "track.",
+        "tracker.",
+        "pixel.",
+        "telemetry.",
+    )
+
+    private val adTokenRegex = Regex(
+        pattern = "(^|[/?&._-])(ad|ads|adv|advert|adserver|adservice|pagead|preroll|pre-roll|midroll|mid-roll|postroll|post-roll|vast|vmap|vpaid|banner|banners|popunder|popup|popad|pop_ad|outstream|syndication|doubleclick|googlesyndication|prebid|adunit|ad_unit|adslot|ad_slot|adbreak|ad_break|videoad|video_ad|adclip|ad_clip|admedia|ad_media|adstream|ad_stream|adtag|ad_tag)([/?&._=-]|$)",
+        option = RegexOption.IGNORE_CASE,
+    )
+
+    private val adPopPathRegex = Regex(
+        pattern = "(^|/)pop(/|$)",
+        option = RegexOption.IGNORE_CASE,
     )
 
     fun isSiteAllowlisted(pageHost: String, allowlistedHosts: Set<String>): Boolean {
@@ -177,6 +227,38 @@ object AdBlockerEngine {
 
             val lowerUrl = requestUrl.lowercase(Locale.US)
             if (requestHost != safePageHost && adUrlSubstrings.any { lowerUrl.contains(it) }) {
+                return true
+            }
+
+            false
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    fun isAdUrl(url: String?): Boolean {
+        return try {
+            if (url.isNullOrBlank()) return false
+            val trimmed = url.trim()
+            val parsed = runCatching { java.net.URI(trimmed) }.getOrNull()
+            val host = parsed?.host?.lowercase(Locale.US)?.removePrefix("www.").orEmpty()
+            if (host.isNotEmpty()) {
+                if (isHostBlocked(host)) return true
+                if (adSubdomainPrefixes.any { host.startsWith(it) }) return true
+            }
+
+            val lowerUrl = trimmed.lowercase(Locale.US)
+            if (adUrlSubstrings.any { lowerUrl.contains(it) }) return true
+
+            val rawPath = (parsed?.path ?: trimmed.substringAfter("://", trimmed).substringBefore('?').substringBefore('#'))
+                .lowercase(Locale.US)
+            if (adPopPathRegex.containsMatchIn(rawPath) || adTokenRegex.containsMatchIn(rawPath)) {
+                return true
+            }
+
+            val rawQuery = (parsed?.rawQuery ?: trimmed.substringAfter('?', "").substringBefore('#'))
+                .lowercase(Locale.US)
+            if (rawQuery.isNotEmpty() && adTokenRegex.containsMatchIn(rawQuery)) {
                 return true
             }
 

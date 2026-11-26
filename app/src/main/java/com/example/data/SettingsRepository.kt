@@ -3,6 +3,7 @@ package com.example.data
 import android.content.Context
 import com.example.model.AppLanguage
 import com.example.model.BrowserSettings
+import com.example.model.DnsPreset
 import com.example.model.DownloadLocationPreset
 import com.example.model.SearchEngine
 import com.example.model.ThemeMode
@@ -22,6 +23,12 @@ class SettingsRepository(private val context: Context) {
     val totalAdsBlocked: StateFlow<Long> = _totalAdsBlocked.asStateFlow()
 
     private fun loadSettings(): BrowserSettings {
+        val loadedDnsPreset = DnsPreset.fromKey(
+            prefs.getString(KEY_DNS_PRESET, DnsPreset.CLOUDFLARE.key),
+        )
+        val savedDnsAddress = prefs.getString(KEY_CUSTOM_DNS_ADDRESS, null)
+            ?.takeIf { it.isNotBlank() }
+            ?: loadedDnsPreset.address.ifBlank { DnsPreset.CLOUDFLARE.address }
         return BrowserSettings(
             themeMode = ThemeMode.fromKey(prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.key)),
             language = LocaleHelper.getSavedLanguage(context),
@@ -37,6 +44,9 @@ class SettingsRepository(private val context: Context) {
             customDownloadTreeUri = prefs.getString(KEY_CUSTOM_DOWNLOAD_URI, null),
             customDownloadDisplayName = prefs.getString(KEY_CUSTOM_DOWNLOAD_NAME, null),
             allowlistedHosts = prefs.getStringSet(KEY_ALLOWLISTED_HOSTS, emptySet())?.toSet() ?: emptySet(),
+            customDnsEnabled = prefs.getBoolean(KEY_CUSTOM_DNS_ENABLED, false),
+            dnsPreset = loadedDnsPreset,
+            customDnsAddress = savedDnsAddress,
         )
     }
 
@@ -100,6 +110,46 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    fun setCustomDnsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_CUSTOM_DNS_ENABLED, enabled).apply()
+        _settings.update { it.copy(customDnsEnabled = enabled) }
+    }
+
+    fun setDnsPreset(preset: DnsPreset) {
+        val nextAddress = if (preset == DnsPreset.CUSTOM) {
+            _settings.value.customDnsAddress
+        } else {
+            preset.address
+        }
+        prefs.edit()
+            .putString(KEY_DNS_PRESET, preset.key)
+            .putString(KEY_CUSTOM_DNS_ADDRESS, nextAddress)
+            .apply()
+        _settings.update {
+            it.copy(
+                dnsPreset = preset,
+                customDnsAddress = nextAddress,
+            )
+        }
+    }
+
+    fun setCustomDnsAddress(address: String) {
+        val trimmed = address.trim()
+        val matchedPreset = DnsPreset.entries.firstOrNull {
+            it != DnsPreset.CUSTOM && it.address.equals(trimmed, ignoreCase = true)
+        } ?: DnsPreset.CUSTOM
+        prefs.edit()
+            .putString(KEY_DNS_PRESET, matchedPreset.key)
+            .putString(KEY_CUSTOM_DNS_ADDRESS, trimmed)
+            .apply()
+        _settings.update {
+            it.copy(
+                dnsPreset = matchedPreset,
+                customDnsAddress = trimmed,
+            )
+        }
+    }
+
     fun toggleAllowlistHost(host: String) {
         val normalized = host.trim().lowercase().removePrefix("www.")
         if (normalized.isEmpty()) return
@@ -145,5 +195,8 @@ class SettingsRepository(private val context: Context) {
         private const val KEY_CUSTOM_DOWNLOAD_NAME = "custom_download_name"
         private const val KEY_ALLOWLISTED_HOSTS = "allowlisted_hosts"
         private const val KEY_TOTAL_ADS_BLOCKED = "total_ads_blocked"
+        private const val KEY_CUSTOM_DNS_ENABLED = "custom_dns_enabled"
+        private const val KEY_DNS_PRESET = "dns_preset"
+        private const val KEY_CUSTOM_DNS_ADDRESS = "custom_dns_address"
     }
 }

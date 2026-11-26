@@ -86,6 +86,10 @@ object UrlUtils {
         }
     }
 
+    private val VIDEO_EXTENSIONS = setOf(
+        "mp4", "mkv", "webm", "mov", "m4v", "avi", "m3u8", "3gp",
+    )
+
     fun formatBytes(bytes: Long): String {
         if (bytes < 0L) return "--"
         if (bytes < 1024L) return "$bytes B"
@@ -95,6 +99,21 @@ object UrlUtils {
         if (mb < 1024.0) return String.format(Locale.US, "%.1f MB", mb)
         val gb = mb / 1024.0
         return String.format(Locale.US, "%.2f GB", gb)
+    }
+
+    fun formatSpeed(bytesPerSec: Long): String {
+        if (bytesPerSec <= 0L) return "0 KB/s"
+        return "${formatBytes(bytesPerSec)}/s"
+    }
+
+    fun isVideoFileNameOrMime(fileName: String?, mimeType: String?): Boolean {
+        val cleanMime = mimeType.orEmpty().lowercase(Locale.US).trim()
+        if (cleanMime.startsWith("video/") || cleanMime.contains("mpegurl")) {
+            return true
+        }
+        val cleanName = fileName.orEmpty().lowercase(Locale.US).trim()
+        val ext = cleanName.substringAfterLast('.', "")
+        return ext.isNotEmpty() && VIDEO_EXTENSIONS.contains(ext)
     }
 
     fun formatEta(seconds: Long): String {

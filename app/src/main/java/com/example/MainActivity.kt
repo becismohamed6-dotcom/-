@@ -68,6 +68,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.DownloadNotificationHelper
 import com.example.data.HistoryBookmarksRepository
+import com.example.data.VideoSnifferEngine
 import com.example.model.DownloadStatus
 import com.example.model.MainDestination
 import com.example.ui.BrowserUiEvent
@@ -159,6 +160,8 @@ fun SuperBrowserRoot(
     val playingVideoPrompt by viewModel.playingVideoPrompt.collectAsStateWithLifecycle()
     val pendingPopupRequest by viewModel.pendingPopupRequest.collectAsStateWithLifecycle()
     val pendingDownloadConfirm by viewModel.pendingDownloadConfirm.collectAsStateWithLifecycle()
+    val findInPageState by viewModel.findInPageState.collectAsStateWithLifecycle()
+    val activeReaderArticle by viewModel.activeReaderArticle.collectAsStateWithLifecycle()
 
     val activeTab = tabs.firstOrNull { it.id == activeTabId } ?: tabs.first()
     val isActiveBookmarked = remember(activeTab.url, activeTab.isHomePage, bookmarks) {
@@ -261,6 +264,8 @@ fun SuperBrowserRoot(
                         sizeBytes = event.video.sizeBytes,
                         referer = event.referer,
                         userAgent = event.userAgent,
+                        isDownloadable = event.video.isDownloadable,
+                        pageUrl = event.video.pageUrl,
                     )
                     context.startActivity(intent)
                 }
@@ -275,6 +280,8 @@ fun SuperBrowserRoot(
         enabled = fullscreenCustomView != null ||
             pendingDownloadConfirm != null ||
             pendingPopupRequest != null ||
+            findInPageState.visible ||
+            activeTab.isReaderMode ||
             destination != MainDestination.BROWSER ||
             !activeTab.isHomePage ||
             activeTab.canGoBack,
@@ -374,6 +381,9 @@ fun SuperBrowserRoot(
                         }
                     },
                     onToggleDesktopMode = { viewModel.toggleDesktopModeForActiveTab() },
+                    onFindInPage = { viewModel.openFindInPage() },
+                    onToggleReaderMode = { viewModel.toggleReaderModeForActiveTab() },
+                    onReloadWithoutCache = { viewModel.reloadWithoutCacheActiveTab() },
                     onNewIncognitoTab = { viewModel.openNewIncognitoTab() },
                     onOpenBookmarks = { viewModel.navigateToDestination(MainDestination.BOOKMARKS) },
                     onOpenHistory = { viewModel.navigateToDestination(MainDestination.HISTORY) },
@@ -401,12 +411,19 @@ fun SuperBrowserRoot(
                             totalAdsBlocked = totalAdsBlocked,
                             totalVideosCaptured = totalVideosCaptured,
                             quickAccessSites = viewModel.quickAccessSites,
+                            bookmarks = bookmarks,
                             playingVideoPrompt = playingVideoPrompt,
+                            findInPage = findInPageState,
+                            readerArticle = activeReaderArticle,
                             webViewProvider = { id -> viewModel.getOrCreateWebView(id) },
                             onOpenUrl = { url -> viewModel.loadInputInActiveTab(url) },
                             onOpenVideosSheet = { viewModel.setShowVideosSheet(true) },
                             onPlayVideoInPlayer = { video -> viewModel.openVideoPlayer(video) },
                             onDismissPlayingPrompt = { viewModel.dismissPlayingVideoPrompt() },
+                            onFindQueryChange = { query -> viewModel.updateFindQuery(query) },
+                            onFindNext = { forward -> viewModel.findNextMatch(forward) },
+                            onCloseFindInPage = { viewModel.closeFindInPage() },
+                            onExitReaderMode = { viewModel.exitReaderModeForActiveTab() },
                         )
                     }
 
@@ -449,6 +466,7 @@ fun SuperBrowserRoot(
                             onOpenSettingsForPath = { viewModel.navigateToDestination(MainDestination.SETTINGS) },
                             onOpenFile = { item -> viewModel.downloadRepository.openFileIntent(item) },
                             onShareFile = { item -> viewModel.downloadRepository.shareFileIntent(item) },
+                            onPlayInPlayer = { item -> viewModel.openDownloadedVideoInPlayer(item) },
                             onPauseDownload = { item -> viewModel.pauseDownload(item) },
                             onResumeDownload = { item -> viewModel.resumeDownload(item) },
                             onRetryDownload = { item -> viewModel.retryDownload(item) },
@@ -473,6 +491,9 @@ fun SuperBrowserRoot(
                             onSelectSearchEngine = { engine -> viewModel.setSearchEngine(engine) },
                             onSelectDownloadPreset = { preset -> viewModel.setDownloadLocationPreset(preset) },
                             onPickCustomFolder = { folderPickerLauncher.launch(null) },
+                            onToggleCustomDns = { enabled -> viewModel.setCustomDnsEnabled(enabled) },
+                            onSelectDnsPreset = { preset -> viewModel.setDnsPreset(preset) },
+                            onSaveCustomDnsAddress = { address -> viewModel.setCustomDnsAddress(address) },
                             onRemoveAllowlistedHost = { host -> viewModel.removeAllowlistedHost(host) },
                             onClearBrowsingData = { viewModel.clearBrowsingDataAndCache() },
                             onBack = { viewModel.navigateToDestination(MainDestination.BROWSER) },
@@ -497,15 +518,18 @@ fun SuperBrowserRoot(
     if (showVideosSheet && settings.videoDownloaderEnabled) {
         DetectedVideosSheet(
             videos = activeTab.detectedVideos,
+            isRestrictedSite = VideoSnifferEngine.isRestrictedVideoPlatform(activeTab.url),
             onPlayInPlayer = { video -> viewModel.openVideoPlayer(video) },
             onDownloadVideo = { video ->
                 viewModel.setShowVideosSheet(false)
-                viewModel.requestDownload(
-                    url = video.url,
-                    suggestedFileName = video.title,
-                    mimeType = video.mimeType,
-                    knownSizeBytes = video.sizeBytes,
-                )
+                if (video.isDownloadable && !com.example.data.AdBlockerEngine.isAdUrl(video.url)) {
+                    viewModel.requestDownload(
+                        url = video.url,
+                        suggestedFileName = video.title,
+                        mimeType = video.mimeType,
+                        knownSizeBytes = video.sizeBytes,
+                    )
+                }
             },
             onDismiss = { viewModel.setShowVideosSheet(false) },
         )

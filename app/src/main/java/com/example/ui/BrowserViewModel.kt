@@ -33,16 +33,22 @@ import com.example.model.BookmarkItem
 import com.example.model.BrowserSettings
 import com.example.model.BrowserTab
 import com.example.model.DetectedVideo
+import com.example.model.DnsPreset
 import com.example.model.DownloadConfirmPrompt
 import com.example.model.DownloadItem
 import com.example.model.DownloadLocationPreset
+import com.example.model.FindInPageState
 import com.example.model.HistoryEntry
 import com.example.model.MainDestination
 import com.example.model.PendingPopupRequest
 import com.example.model.QuickAccessSite
+import com.example.model.ReaderArticle
 import com.example.model.SearchEngine
 import com.example.model.ThemeMode
+import com.example.model.VideoSourceType
 import com.example.util.UrlUtils
+import org.json.JSONObject
+import org.json.JSONTokener
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -131,6 +137,12 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     private val _totalVideosCaptured = MutableStateFlow(0)
     val totalVideosCaptured: StateFlow<Int> = _totalVideosCaptured.asStateFlow()
 
+    private val _findInPageState = MutableStateFlow(FindInPageState())
+    val findInPageState: StateFlow<FindInPageState> = _findInPageState.asStateFlow()
+
+    private val _activeReaderArticle = MutableStateFlow<ReaderArticle?>(null)
+    val activeReaderArticle: StateFlow<ReaderArticle?> = _activeReaderArticle.asStateFlow()
+
     private val _events = MutableSharedFlow<BrowserUiEvent>(extraBufferCapacity = 16)
     val events: SharedFlow<BrowserUiEvent> = _events.asSharedFlow()
 
@@ -142,8 +154,14 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     private val playbackActiveByTab = ConcurrentHashMap<String, Long>()
     private val latestPlayableVideoByTab = ConcurrentHashMap<String, DetectedVideo>()
     private val dismissedPromptUrlByTab = ConcurrentHashMap<String, String>()
+    private val readerArticleByTab = ConcurrentHashMap<String, ReaderArticle>()
     private val probedSizes = ConcurrentHashMap<String, Long>()
+    private val reloadNoCacheTabs = ConcurrentHashMap<String, Boolean>()
     private var notificationPermissionPrompted = false
+
+    init {
+        downloadRepository.updateDnsSettings(settingsRepository.settings.value)
+    }
 
     val quickAccessSites: List<QuickAccessSite> = listOf(
         QuickAccessSite("Google", "https://www.google.com", 0xFF2563EB, "G"),
@@ -180,7 +198,15 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             _destination.value = MainDestination.BROWSER
             return true
         }
+        if (_findInPageState.value.visible) {
+            closeFindInPage()
+            return true
+        }
         val tab = activeTab()
+        if (tab.isReaderMode) {
+            exitReaderModeForActiveTab()
+            return true
+        }
         val wv = webViews[tab.id]
         if (!tab.isHomePage && wv != null && wv.canGoBack()) {
             wv.goBack()
@@ -205,13 +231,17 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         latestPlayableVideoByTab.remove(tabId)
         dismissedPromptUrlByTab.remove(tabId)
         playbackActiveByTab.remove(tabId)
+        readerArticleByTab.remove(tabId)
         _playingVideoPrompt.value = null
+        _activeReaderArticle.value = null
+        closeFindInPage()
         updateTab(tabId) {
             it.copy(
                 url = resolved,
                 isHomePage = false,
                 isLoading = true,
                 progress = 10,
+                isReaderMode = false,
                 isSecure = UrlUtils.isHttpsUrl(resolved),
                 blockedCountOnPage = 0,
                 detectedVideos = emptyList(),
@@ -229,7 +259,10 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         latestPlayableVideoByTab.remove(tabId)
         dismissedPromptUrlByTab.remove(tabId)
         playbackActiveByTab.remove(tabId)
+        readerArticleByTab.remove(tabId)
         _playingVideoPrompt.value = null
+        _activeReaderArticle.value = null
+        closeFindInPage()
         webViews[tabId]?.stopLoading()
         updateTab(tabId) {
             it.copy(
@@ -238,6 +271,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                 isHomePage = true,
                 isLoading = false,
                 progress = 0,
+                isReaderMode = false,
                 isSecure = true,
                 blockedCountOnPage = 0,
                 detectedVideos = emptyList(),
@@ -283,15 +317,60 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             wv.stopLoading()
             updateTab(tab.id) { it.copy(isLoading = false, progress = 0) }
         } else {
+            readerArticleByTab.remove(tab.id)
+            _activeReaderArticle.value = null
             updateTab(tab.id) {
                 it.copy(
                     isLoading = true,
                     progress = 10,
+                    isReaderMode = false,
                     blockedCountOnPage = 0,
                     detectedVideos = emptyList(),
                 )
             }
             wv.reload()
+        }
+    }
+
+    fun reloadWithoutCacheActiveTab() {
+        val tab = activeTab()
+        if (tab.isHomePage) return
+        val wv = webViews[tab.id] ?: return
+        readerArticleByTab.remove(tab.id)
+        latestPlayableVideoByTab.remove(tab.id)
+        dismissedPromptUrlByTab.remove(tab.id)
+        playbackActiveByTab.remove(tab.id)
+        _playingVideoPrompt.value = null
+        _activeReaderArticle.value = null
+        closeFindInPage()
+        updateTab(tab.id) {
+            it.copy(
+                isLoading = true,
+                progress = 10,
+                isReaderMode = false,
+                blockedCountOnPage = 0,
+                detectedVideos = emptyList(),
+            )
+        }
+        reloadNoCacheTabs[tab.id] = true
+        mainHandler.post {
+            runCatching {
+                wv.settings.cacheMode = WebSettings.LOAD_NO_CACHE
+                val targetUrl = currentUrlOrNull(tab.id) ?: tab.url
+                if (targetUrl.startsWith("http://", ignoreCase = true) ||
+                    targetUrl.startsWith("https://", ignoreCase = true)
+                ) {
+                    wv.loadUrl(
+                        targetUrl,
+                        mapOf(
+                            "Cache-Control" to "no-cache, no-store, must-revalidate",
+                            "Pragma" to "no-cache",
+                        ),
+                    )
+                } else {
+                    wv.reload()
+                }
+            }
         }
     }
 
@@ -334,6 +413,8 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             _activeTabId.value = newTab.id
             _destination.value = MainDestination.BROWSER
             _playingVideoPrompt.value = null
+            _activeReaderArticle.value = null
+            closeFindInPage()
         }
         if (!isHome) {
             currentHostByTab[newTab.id] = UrlUtils.extractHost(url)
@@ -344,8 +425,14 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
 
     fun selectTab(tabId: String) {
         val targetTab = _tabs.value.firstOrNull { it.id == tabId } ?: return
+        closeFindInPage()
         _activeTabId.value = tabId
         _destination.value = MainDestination.BROWSER
+        _activeReaderArticle.value = if (!targetTab.isHomePage && targetTab.isReaderMode) {
+            readerArticleByTab[tabId]
+        } else {
+            null
+        }
         if (targetTab.isHomePage) {
             _playingVideoPrompt.value = null
         } else {
@@ -369,12 +456,20 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             _activeTabId.value = fresh.id
             _destination.value = MainDestination.BROWSER
             _playingVideoPrompt.value = null
+            _activeReaderArticle.value = null
+            closeFindInPage()
         } else {
             _tabs.value = remaining
             if (_activeTabId.value == tabId) {
+                closeFindInPage()
                 val nextId = remaining.last().id
                 _activeTabId.value = nextId
                 val nextTab = remaining.last()
+                _activeReaderArticle.value = if (!nextTab.isHomePage && nextTab.isReaderMode) {
+                    readerArticleByTab[nextId]
+                } else {
+                    null
+                }
                 val candidate = latestPlayableVideoByTab[nextId] ?: nextTab.detectedVideos.firstOrNull()
                 _playingVideoPrompt.value = if (!nextTab.isHomePage && candidate != null && candidate.url != dismissedPromptUrlByTab[nextId]) {
                     candidate
@@ -392,6 +487,8 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         _tabs.value = listOf(fresh)
         _activeTabId.value = fresh.id
         _playingVideoPrompt.value = null
+        _activeReaderArticle.value = null
+        closeFindInPage()
         _destination.value = MainDestination.BROWSER
     }
 
@@ -444,9 +541,38 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                 "SuperBrowserVideo",
             )
 
+            setFindListener { activeMatchOrdinal, numberOfMatches, _ ->
+                if (tabId == _activeTabId.value) {
+                    mainHandler.post {
+                        if (_activeTabId.value == tabId) {
+                            _findInPageState.update { state ->
+                                state.copy(
+                                    activeMatch = if (numberOfMatches > 0) activeMatchOrdinal + 1 else 0,
+                                    totalMatches = numberOfMatches,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             setDownloadListener { url, _, contentDisposition, mimetype, contentLength ->
                 try {
                     if (!url.isNullOrBlank()) {
+                        val activeSettings = this@BrowserViewModel.settings.value
+                        val pageHost = currentHostByTab[tabId].orEmpty()
+                        if (AdBlockerEngine.isAdUrl(url) ||
+                            AdBlockerEngine.shouldBlockRequest(
+                                requestUrl = url,
+                                pageHost = pageHost,
+                                adBlockerEnabled = activeSettings.adBlockerEnabled,
+                                allowlistedHosts = activeSettings.allowlistedHosts,
+                            )
+                        ) {
+                            settingsRepository.incrementTotalAdsBlocked()
+                            updateTab(tabId) { it.copy(blockedCountOnPage = it.blockedCountOnPage + 1) }
+                            return@setDownloadListener
+                        }
                         val guessedName = URLUtil.guessFileName(url, contentDisposition, mimetype)
                         promptDownloadConfirmation(
                             url = url,
@@ -491,8 +617,13 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                             val hasGesture = request.hasGesture()
                             val isMainFrame = request.isForMainFrame
 
-                            // Intercept user-tapped direct download/media links cleanly
+                            // Intercept user-tapped direct download/media links cleanly (never for ad URLs)
                             if (hasGesture && UrlUtils.isLikelyDownloadUrl(targetUrl)) {
+                                if (AdBlockerEngine.isAdUrl(targetUrl)) {
+                                    settingsRepository.incrementTotalAdsBlocked()
+                                    updateTab(tabId) { it.copy(blockedCountOnPage = it.blockedCountOnPage + 1) }
+                                    return true
+                                }
                                 val guessedName = runCatching {
                                     URLUtil.guessFileName(targetUrl, null, null)
                                 }.getOrNull()
@@ -569,12 +700,14 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                                     .add(origin)
                             }
                         }
+                        readerArticleByTab.remove(tabId)
                         updateTab(tabId) {
                             it.copy(
                                 url = if (safeUrl.isNotBlank()) safeUrl else it.url,
                                 isHomePage = false,
                                 isLoading = true,
                                 progress = 15,
+                                isReaderMode = false,
                                 isSecure = UrlUtils.isHttpsUrl(safeUrl),
                                 blockedCountOnPage = 0,
                                 detectedVideos = emptyList(),
@@ -589,6 +722,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                             mainHandler.post {
                                 if (_activeTabId.value == tabId) {
                                     _playingVideoPrompt.value = null
+                                    _activeReaderArticle.value = null
                                 }
                             }
                         } else {
@@ -625,6 +759,10 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                             historyBookmarksRepository.recordVisit(resolvedTitle, safeUrl)
                         }
 
+                        if (reloadNoCacheTabs.remove(tabId) == true && !isIncognito) {
+                            runCatching { view?.settings?.cacheMode = WebSettings.LOAD_DEFAULT }
+                        }
+
                         val activeSettings = this@BrowserViewModel.settings.value
                         val host = currentHostByTab[tabId].orEmpty()
                         if (activeSettings.adBlockerEnabled &&
@@ -659,7 +797,8 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                         }
 
                         val pageTitle = currentTitleByTab[tabId].orEmpty()
-                        val sniffed = VideoSnifferEngine.inspectNetworkRequest(reqUrl, pageTitle)
+                        val pageUrl = currentUrlOrNull(tabId)
+                        val sniffed = VideoSnifferEngine.inspectNetworkRequest(reqUrl, pageTitle, pageUrl)
                         if (sniffed != null) {
                             registerDetectedVideo(tabId, sniffed, isPlaying = false)
                         }
@@ -708,21 +847,35 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                         safeEvaluateJavascript(webViews[tabId], VideoSnifferEngine.VIDEO_SCAN_AND_HOOK_JS)
                         val tabSnapshot = _tabs.value.firstOrNull { it.id == tabId }
                         val playable = _playingVideoPrompt.value?.takeIf { prompt ->
-                            tabId == _activeTabId.value
-                        } ?: latestPlayableVideoByTab[tabId]
-                            ?: tabSnapshot?.detectedVideos?.firstOrNull()
+                            tabId == _activeTabId.value && !VideoSnifferEngine.isAdOrTrackerVideoUrl(prompt.url)
+                        } ?: VideoSnifferEngine.selectBestPlayableVideo(tabSnapshot?.detectedVideos.orEmpty())
+                            ?: latestPlayableVideoByTab[tabId]?.takeIf { !VideoSnifferEngine.isAdOrTrackerVideoUrl(it.url) }
 
-                        if (playable != null) {
+                        if (playable != null && !playable.isBlobStream) {
                             runCatching { callback?.onCustomViewHidden() }
                             openVideoPlayer(playable)
                             return
+                        }
+
+                        val streamFallback = playable ?: currentUrlOrNull(tabId)?.let { pageUrl ->
+                            DetectedVideo(
+                                url = "blob:$pageUrl",
+                                title = currentTitleByTab[tabId].orEmpty().ifBlank { UrlUtils.extractHost(pageUrl) },
+                                mimeType = "video/mp4",
+                                formatLabel = "STREAM",
+                                sourceType = VideoSourceType.DOM_ELEMENT,
+                                pageUrl = pageUrl,
+                                isDownloadable = false,
+                                isBlobStream = true,
+                                isActivelyPlaying = true,
+                            )
                         }
 
                         _fullscreenCustomView.value = FullscreenCustomViewState(
                             tabId = tabId,
                             view = view,
                             callback = callback,
-                            playableVideo = null,
+                            playableVideo = streamFallback,
                         )
                     } catch (_: Throwable) {
                         runCatching { callback?.onCustomViewHidden() }
@@ -805,16 +958,18 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         probe.setDownloadListener { url, _, contentDisposition, mimetype, contentLength ->
             if (!resolved && !url.isNullOrBlank()) {
                 resolved = true
-                val guessedName = runCatching {
-                    URLUtil.guessFileName(url, contentDisposition, mimetype)
-                }.getOrNull()
-                promptDownloadConfirmation(
-                    url = url,
-                    suggestedFileName = guessedName,
-                    mimeType = mimetype,
-                    referer = currentUrlOrNull(tabId),
-                    knownSizeBytes = if (contentLength > 0L) contentLength else null,
-                )
+                if (!AdBlockerEngine.isAdUrl(url)) {
+                    val guessedName = runCatching {
+                        URLUtil.guessFileName(url, contentDisposition, mimetype)
+                    }.getOrNull()
+                    promptDownloadConfirmation(
+                        url = url,
+                        suggestedFileName = guessedName,
+                        mimeType = mimetype,
+                        referer = currentUrlOrNull(tabId),
+                        knownSizeBytes = if (contentLength > 0L) contentLength else null,
+                    )
+                }
             }
             cleanupProbe()
         }
@@ -874,8 +1029,13 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
                     return@post
                 }
 
-                // Target="_blank" direct file or video download link
+                // Target="_blank" direct file or video download link (never for ad URLs)
                 if (isUserGesture && UrlUtils.isLikelyDownloadUrl(targetUrl)) {
+                    if (AdBlockerEngine.isAdUrl(targetUrl)) {
+                        settingsRepository.incrementTotalAdsBlocked()
+                        updateTab(tabId) { it.copy(blockedCountOnPage = it.blockedCountOnPage + 1) }
+                        return@post
+                    }
                     val guessedName = runCatching {
                         URLUtil.guessFileName(targetUrl, null, null)
                     }.getOrNull()
@@ -972,11 +1132,29 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     private inner class VideoBridge(private val tabId: String) {
         @JavascriptInterface
         fun onVideoDetected(url: String?, title: String?, mime: String?, isPlaying: Boolean) {
+            onVideoDetected(url, title, mime, isPlaying, 0, 0, 0.0)
+        }
+
+        @JavascriptInterface
+        fun onVideoDetected(
+            url: String?,
+            title: String?,
+            mime: String?,
+            isPlaying: Boolean,
+            width: Int,
+            height: Int,
+            durationSec: Double,
+        ) {
             try {
                 val detected = VideoSnifferEngine.fromDomVideo(
                     url = url,
                     pageTitle = title.orEmpty().ifBlank { currentTitleByTab[tabId].orEmpty() },
                     mimeHint = mime,
+                    videoWidth = width,
+                    videoHeight = height,
+                    durationSec = durationSec,
+                    isActivelyPlaying = isPlaying,
+                    pageUrl = currentUrlOrNull(tabId),
                 ) ?: return
                 if (isPlaying) {
                     playbackActiveByTab[tabId] = System.currentTimeMillis()
@@ -990,10 +1168,25 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         fun onPlaybackActive(title: String?) {
             try {
                 playbackActiveByTab[tabId] = System.currentTimeMillis()
-                val tabVideo = latestPlayableVideoByTab[tabId]
-                    ?: _tabs.value.firstOrNull { it.id == tabId }
-                        ?.detectedVideos
-                        ?.firstOrNull()
+                val tabVideos = _tabs.value.firstOrNull { it.id == tabId }?.detectedVideos.orEmpty()
+                val existingVideo = (VideoSnifferEngine.selectBestPlayableVideo(tabVideos)
+                    ?: latestPlayableVideoByTab[tabId])
+                    ?.takeUnless { VideoSnifferEngine.isAdOrTrackerVideoUrl(it.url) }
+                val pageUrl = currentUrlOrNull(tabId)
+                val tabVideo = existingVideo ?: pageUrl?.let { url ->
+                    DetectedVideo(
+                        url = "blob:$url",
+                        title = title?.trim()?.takeIf { it.isNotBlank() }
+                            ?: currentTitleByTab[tabId].orEmpty().ifBlank { UrlUtils.extractHost(url) },
+                        mimeType = "video/mp4",
+                        formatLabel = "STREAM",
+                        sourceType = VideoSourceType.DOM_ELEMENT,
+                        pageUrl = url,
+                        isDownloadable = false,
+                        isBlobStream = true,
+                        isActivelyPlaying = true,
+                    )
+                }
                 if (tabVideo != null && tabId == _activeTabId.value) {
                     val updatedTitle = title?.trim()?.takeIf { it.isNotBlank() }
                     val resolved = if (updatedTitle != null) {
@@ -1019,50 +1212,192 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         video: DetectedVideo,
         isPlaying: Boolean,
     ) {
+        if (VideoSnifferEngine.isAdOrTrackerVideoUrl(video.url)) return
+        val tabSnapshot = _tabs.value.firstOrNull { it.id == tabId } ?: return
+        if (tabSnapshot.isHomePage) return
+
         val downloaderOn = settings.value.videoDownloaderEnabled
-        val cachedSize = probedSizes[video.url]
-        val initialVideo = if (cachedSize != null) {
-            video.copy(sizeBytes = cachedSize, isProbingSize = false)
-        } else {
-            video.copy(isProbingSize = true)
-        }
-        latestPlayableVideoByTab[tabId] = initialVideo
+        val cachedSize = if (video.isBlobStream) null else probedSizes[video.url]
+        val initialSize = cachedSize ?: video.sizeBytes
+        val initialScore = VideoSnifferEngine.computeQualityScore(
+            url = video.url,
+            formatLabel = video.formatLabel,
+            sourceType = video.sourceType,
+            videoWidth = video.videoWidth,
+            videoHeight = video.videoHeight,
+            durationSec = video.durationSec,
+            isActivelyPlaying = isPlaying || video.isActivelyPlaying,
+            sizeBytes = initialSize,
+            isBlobStream = video.isBlobStream,
+        )
+        val initialVideo = video.copy(
+            sizeBytes = initialSize,
+            isProbingSize = cachedSize == null && !video.isBlobStream,
+            isActivelyPlaying = isPlaying || video.isActivelyPlaying,
+            qualityScore = initialScore,
+        )
+
+        var bestVideo: DetectedVideo = initialVideo
         if (downloaderOn) {
             var isNew = false
             _tabs.update { currentTabs ->
                 currentTabs.map { tab ->
                     if (tab.id != tabId) {
                         tab
-                    } else if (tab.detectedVideos.any { it.url == initialVideo.url }) {
-                        tab
                     } else {
-                        isNew = true
-                        tab.copy(detectedVideos = listOf(initialVideo) + tab.detectedVideos)
+                        val hasDirectHttp = tab.detectedVideos.any { !it.isBlobStream }
+                        // If a real HTTP/HLS video already exists and a blob <video> started playing,
+                        // boost the top HTTP/HLS video with active playback/dimensions rather than replacing it.
+                        if (initialVideo.isBlobStream && hasDirectHttp) {
+                            val boostedList = tab.detectedVideos.mapIndexed { idx, item ->
+                                if (idx == 0 && !item.isBlobStream) {
+                                    val w = maxOf(item.videoWidth, initialVideo.videoWidth)
+                                    val h = maxOf(item.videoHeight, initialVideo.videoHeight)
+                                    val dur = maxOf(item.durationSec, initialVideo.durationSec)
+                                    val active = isPlaying || item.isActivelyPlaying
+                                    item.copy(
+                                        videoWidth = w,
+                                        videoHeight = h,
+                                        durationSec = dur,
+                                        isActivelyPlaying = active,
+                                        qualityScore = VideoSnifferEngine.computeQualityScore(
+                                            url = item.url,
+                                            formatLabel = item.formatLabel,
+                                            sourceType = item.sourceType,
+                                            videoWidth = w,
+                                            videoHeight = h,
+                                            durationSec = dur,
+                                            isActivelyPlaying = active,
+                                            sizeBytes = item.sizeBytes,
+                                            isBlobStream = false,
+                                        ),
+                                    )
+                                } else {
+                                    item
+                                }
+                            }
+                            val prioritized = VideoSnifferEngine.prioritizeVideos(boostedList)
+                            if (prioritized.isNotEmpty()) {
+                                bestVideo = prioritized.first()
+                            }
+                            return@map tab.copy(detectedVideos = prioritized)
+                        }
+
+                        val existing = tab.detectedVideos.firstOrNull { it.url == initialVideo.url }
+                        val mergedList = if (existing != null) {
+                            tab.detectedVideos.map { item ->
+                                if (item.url == initialVideo.url) {
+                                    val w = maxOf(item.videoWidth, initialVideo.videoWidth)
+                                    val h = maxOf(item.videoHeight, initialVideo.videoHeight)
+                                    val dur = maxOf(item.durationSec, initialVideo.durationSec)
+                                    val active = isPlaying || item.isActivelyPlaying
+                                    val resolvedSize = cachedSize ?: item.sizeBytes
+                                    val resolvedProbing = if (cachedSize != null || item.isBlobStream) false else item.isProbingSize
+                                    item.copy(
+                                        title = initialVideo.title.ifBlank { item.title },
+                                        videoWidth = w,
+                                        videoHeight = h,
+                                        durationSec = dur,
+                                        isActivelyPlaying = active,
+                                        sizeBytes = resolvedSize,
+                                        isProbingSize = resolvedProbing,
+                                        qualityScore = VideoSnifferEngine.computeQualityScore(
+                                            url = item.url,
+                                            formatLabel = item.formatLabel,
+                                            sourceType = item.sourceType,
+                                            videoWidth = w,
+                                            videoHeight = h,
+                                            durationSec = dur,
+                                            isActivelyPlaying = active,
+                                            sizeBytes = resolvedSize,
+                                            isBlobStream = item.isBlobStream,
+                                        ),
+                                    )
+                                } else if (isPlaying && item.isActivelyPlaying) {
+                                    item.copy(
+                                        isActivelyPlaying = false,
+                                        qualityScore = VideoSnifferEngine.computeQualityScore(
+                                            url = item.url,
+                                            formatLabel = item.formatLabel,
+                                            sourceType = item.sourceType,
+                                            videoWidth = item.videoWidth,
+                                            videoHeight = item.videoHeight,
+                                            durationSec = item.durationSec,
+                                            isActivelyPlaying = false,
+                                            sizeBytes = item.sizeBytes,
+                                            isBlobStream = item.isBlobStream,
+                                        ),
+                                    )
+                                } else {
+                                    item
+                                }
+                            }
+                        } else {
+                            isNew = true
+                            val baseList = if (isPlaying) {
+                                tab.detectedVideos.map { item ->
+                                    if (item.isActivelyPlaying) {
+                                        item.copy(
+                                            isActivelyPlaying = false,
+                                            qualityScore = VideoSnifferEngine.computeQualityScore(
+                                                url = item.url,
+                                                formatLabel = item.formatLabel,
+                                                sourceType = item.sourceType,
+                                                videoWidth = item.videoWidth,
+                                                videoHeight = item.videoHeight,
+                                                durationSec = item.durationSec,
+                                                isActivelyPlaying = false,
+                                                sizeBytes = item.sizeBytes,
+                                                isBlobStream = item.isBlobStream,
+                                            ),
+                                        )
+                                    } else {
+                                        item
+                                    }
+                                }
+                            } else {
+                                tab.detectedVideos
+                            }
+                            listOf(initialVideo) + baseList
+                        }
+
+                        val prioritized = VideoSnifferEngine.prioritizeVideos(mergedList)
+                        if (prioritized.isNotEmpty()) {
+                            bestVideo = prioritized.first()
+                        }
+                        tab.copy(detectedVideos = prioritized)
                     }
                 }
             }
             if (isNew) {
                 _totalVideosCaptured.update { it + 1 }
-                if (cachedSize == null) {
+                if (cachedSize == null && !initialVideo.isBlobStream) {
                     probeVideoSizeAsync(tabId, initialVideo.url)
                 }
             }
+        } else {
+            val previousBest = latestPlayableVideoByTab[tabId]
+            bestVideo = VideoSnifferEngine.selectBestPlayableVideo(
+                listOfNotNull(initialVideo, previousBest),
+            ) ?: initialVideo
         }
+
+        latestPlayableVideoByTab[tabId] = bestVideo
 
         if (isPlaying) {
             dismissedPromptUrlByTab.remove(tabId)
         }
-        val isDismissedSameUrl = dismissedPromptUrlByTab[tabId] == initialVideo.url
+        val isDismissedSameUrl = dismissedPromptUrlByTab[tabId] == bestVideo.url
         if (tabId == _activeTabId.value && (isPlaying || !isDismissedSameUrl)) {
             mainHandler.post {
                 if (_activeTabId.value == tabId) {
-                    _playingVideoPrompt.value = initialVideo
+                    _playingVideoPrompt.value = bestVideo
                 }
             }
         }
         _fullscreenCustomView.update { current ->
-            if (current != null && current.tabId == tabId && current.playableVideo == null) {
-                current.copy(playableVideo = initialVideo)
+            if (current != null && current.tabId == tabId && (current.playableVideo == null || current.playableVideo.isBlobStream)) {
+                current.copy(playableVideo = bestVideo)
             } else {
                 current
             }
@@ -1076,26 +1411,52 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
             val referer = currentUrlOrNull(tabId)
             val size = downloadRepository.probeFileSize(videoUrl, ua, referer)
             probedSizes[videoUrl] = size
+            var updatedBestForTab: DetectedVideo? = null
             _tabs.update { currentTabs ->
                 currentTabs.map { item ->
-                    item.copy(
-                        detectedVideos = item.detectedVideos.map { v ->
+                    val updatedList = VideoSnifferEngine.prioritizeVideos(
+                        item.detectedVideos.map { v ->
                             if (v.url == videoUrl) {
-                                v.copy(sizeBytes = size, isProbingSize = false)
+                                v.copy(
+                                    sizeBytes = size,
+                                    isProbingSize = false,
+                                    qualityScore = VideoSnifferEngine.computeQualityScore(
+                                        url = v.url,
+                                        formatLabel = v.formatLabel,
+                                        sourceType = v.sourceType,
+                                        videoWidth = v.videoWidth,
+                                        videoHeight = v.videoHeight,
+                                        durationSec = v.durationSec,
+                                        isActivelyPlaying = v.isActivelyPlaying,
+                                        sizeBytes = size,
+                                    ),
+                                )
                             } else {
                                 v
                             }
                         },
                     )
+                    if (item.id == tabId) {
+                        updatedBestForTab = updatedList.firstOrNull()
+                    }
+                    item.copy(detectedVideos = updatedList)
                 }
             }
-            latestPlayableVideoByTab[tabId]?.let { latest ->
-                if (latest.url == videoUrl) {
-                    latestPlayableVideoByTab[tabId] = latest.copy(sizeBytes = size, isProbingSize = false)
+            val best = updatedBestForTab
+            if (best != null) {
+                latestPlayableVideoByTab[tabId] = best
+                if (tabId == _activeTabId.value && dismissedPromptUrlByTab[tabId] != best.url) {
+                    _playingVideoPrompt.update { best }
                 }
-            }
-            _playingVideoPrompt.update { current ->
-                if (current?.url == videoUrl) current.copy(sizeBytes = size, isProbingSize = false) else current
+            } else {
+                latestPlayableVideoByTab[tabId]?.let { latest ->
+                    if (latest.url == videoUrl) {
+                        latestPlayableVideoByTab[tabId] = latest.copy(sizeBytes = size, isProbingSize = false)
+                    }
+                }
+                _playingVideoPrompt.update { current ->
+                    if (current?.url == videoUrl) current.copy(sizeBytes = size, isProbingSize = false) else current
+                }
             }
             _fullscreenCustomView.update { current ->
                 val pv = current?.playableVideo
@@ -1121,7 +1482,12 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         if (show) {
             val tab = activeTab()
             tab.detectedVideos
-                .filter { it.sizeBytes < 0L && !it.isProbingSize && !probedSizes.containsKey(it.url) }
+                .filter {
+                    !it.isBlobStream &&
+                        it.sizeBytes < 0L &&
+                        !it.isProbingSize &&
+                        !probedSizes.containsKey(it.url)
+                }
                 .forEach { probeVideoSizeAsync(tab.id, it.url) }
         }
     }
@@ -1135,19 +1501,170 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         val tab = activeTab()
         val ua = if (tab.isDesktopMode) DESKTOP_USER_AGENT else safeDefaultUserAgent()
         val referer = currentUrlOrNull(tab.id)
+        val resolvedVideo = if (video.pageUrl.isBlank() && !referer.isNullOrBlank()) {
+            video.copy(pageUrl = referer)
+        } else {
+            video
+        }
         _events.tryEmit(
             BrowserUiEvent.LaunchVideoPlayer(
-                video = video,
+                video = resolvedVideo,
                 referer = referer,
                 userAgent = ua,
             ),
         )
     }
 
+    fun openDownloadedVideoInPlayer(item: DownloadItem) {
+        val localUri = item.localUriString?.takeIf { it.isNotBlank() } ?: return
+        val ext = item.fileName.substringAfterLast('.', "MP4").uppercase()
+        val video = DetectedVideo(
+            url = localUri,
+            title = item.fileName,
+            mimeType = item.mimeType.ifBlank { "video/mp4" },
+            formatLabel = ext,
+            sourceType = VideoSourceType.DOM_ELEMENT,
+            sizeBytes = item.downloadedBytes.coerceAtLeast(item.totalBytes),
+            isDownloadable = false,
+        )
+        _events.tryEmit(
+            BrowserUiEvent.LaunchVideoPlayer(
+                video = video,
+                referer = null,
+                userAgent = safeDefaultUserAgent(),
+            ),
+        )
+    }
+
+    // Find in Page
+    fun openFindInPage() {
+        val tab = activeTab()
+        if (tab.isHomePage) return
+        if (tab.isReaderMode) {
+            exitReaderModeForActiveTab()
+        }
+        val currentQuery = _findInPageState.value.query
+        _findInPageState.update { it.copy(visible = true) }
+        if (currentQuery.isNotBlank()) {
+            webViews[tab.id]?.findAllAsync(currentQuery)
+        }
+    }
+
+    fun closeFindInPage() {
+        _findInPageState.value = FindInPageState()
+        val tabId = _activeTabId.value
+        runCatching { webViews[tabId]?.clearMatches() }
+    }
+
+    fun updateFindQuery(query: String) {
+        val tab = activeTab()
+        _findInPageState.update {
+            it.copy(
+                visible = true,
+                query = query,
+                activeMatch = 0,
+                totalMatches = 0,
+            )
+        }
+        val wv = webViews[tab.id] ?: return
+        if (query.isBlank()) {
+            wv.clearMatches()
+        } else {
+            wv.findAllAsync(query)
+        }
+    }
+
+    fun findNextMatch(forward: Boolean) {
+        val tab = activeTab()
+        if (_findInPageState.value.query.isBlank()) return
+        webViews[tab.id]?.findNext(forward)
+    }
+
+    // Reader View
+    fun toggleReaderModeForActiveTab() {
+        val tab = activeTab()
+        if (tab.isHomePage) return
+        if (tab.isReaderMode) {
+            exitReaderModeForActiveTab()
+            return
+        }
+        closeFindInPage()
+        val wv = webViews[tab.id] ?: return
+        mainHandler.post {
+            runCatching {
+                wv.evaluateJavascript(VideoSnifferEngine.READER_EXTRACT_JS) { rawResult ->
+                    val article = parseReaderJson(
+                        rawResult = rawResult,
+                        fallbackTitle = tab.title,
+                        pageUrl = tab.url,
+                    )
+                    if (article == null || article.paragraphs.isEmpty()) {
+                        _events.tryEmit(
+                            BrowserUiEvent.ShowMessage(
+                                appContext.getString(R.string.reader_view_unavailable),
+                            ),
+                        )
+                    } else {
+                        readerArticleByTab[tab.id] = article
+                        updateTab(tab.id) { it.copy(isReaderMode = true) }
+                        if (_activeTabId.value == tab.id) {
+                            _activeReaderArticle.value = article
+                        }
+                    }
+                }
+            }.onFailure {
+                _events.tryEmit(
+                    BrowserUiEvent.ShowMessage(
+                        appContext.getString(R.string.reader_view_unavailable),
+                    ),
+                )
+            }
+        }
+    }
+
+    fun exitReaderModeForActiveTab() {
+        val tab = activeTab()
+        updateTab(tab.id) { it.copy(isReaderMode = false) }
+        _activeReaderArticle.value = null
+    }
+
+    private fun parseReaderJson(
+        rawResult: String?,
+        fallbackTitle: String,
+        pageUrl: String,
+    ): ReaderArticle? {
+        if (rawResult.isNullOrBlank() || rawResult == "null") return null
+        return runCatching {
+            val decoded = when (val parsed = JSONTokener(rawResult).nextValue()) {
+                is String -> JSONObject(parsed)
+                is JSONObject -> parsed
+                else -> JSONObject(rawResult)
+            }
+            val title = decoded.optString("title", "").trim().ifBlank { fallbackTitle }
+            val byline = decoded.optString("byline", "").trim()
+            val arr = decoded.optJSONArray("paragraphs") ?: return@runCatching null
+            val paragraphs = buildList {
+                for (i in 0 until arr.length()) {
+                    val p = arr.optString(i, "").trim()
+                    if (p.isNotEmpty()) add(p)
+                }
+            }
+            if (paragraphs.isEmpty()) return@runCatching null
+            ReaderArticle(
+                title = title,
+                byline = byline,
+                siteHost = UrlUtils.extractHost(pageUrl),
+                paragraphs = paragraphs,
+            )
+        }.getOrNull()
+    }
+
     fun openFullscreenVideoInBrowserPlayer() {
         val current = _fullscreenCustomView.value ?: return
         val video = current.playableVideo
-            ?: _tabs.value.firstOrNull { it.id == current.tabId }?.detectedVideos?.firstOrNull()
+            ?: VideoSnifferEngine.selectBestPlayableVideo(
+                _tabs.value.firstOrNull { it.id == current.tabId }?.detectedVideos.orEmpty(),
+            )
         exitWebViewFullscreen()
         if (video != null) {
             openVideoPlayer(video)
@@ -1169,6 +1686,9 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         referer: String? = currentUrlOrNull(_activeTabId.value),
         knownSizeBytes: Long? = null,
     ) {
+        if (AdBlockerEngine.isAdUrl(url)) {
+            return
+        }
         if (!url.startsWith("http://", ignoreCase = true) &&
             !url.startsWith("https://", ignoreCase = true)
         ) {
@@ -1234,6 +1754,9 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         referer: String? = currentUrlOrNull(_activeTabId.value),
         knownSizeBytes: Long = probedSizes[url] ?: -1L,
     ) {
+        if (AdBlockerEngine.isAdUrl(url)) {
+            return
+        }
         if (!url.startsWith("http://", ignoreCase = true) &&
             !url.startsWith("https://", ignoreCase = true)
         ) {
@@ -1444,6 +1967,24 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
     fun setCustomDownloadFolder(treeUri: String, displayName: String) =
         settingsRepository.setCustomDownloadFolder(treeUri, displayName)
 
+    fun setCustomDnsEnabled(enabled: Boolean) {
+        settingsRepository.setCustomDnsEnabled(enabled)
+        downloadRepository.updateDnsSettings(settingsRepository.settings.value)
+    }
+
+    fun setDnsPreset(preset: DnsPreset) {
+        settingsRepository.setDnsPreset(preset)
+        downloadRepository.updateDnsSettings(settingsRepository.settings.value)
+    }
+
+    fun setCustomDnsAddress(address: String) {
+        settingsRepository.setCustomDnsAddress(address)
+        downloadRepository.updateDnsSettings(settingsRepository.settings.value)
+        _events.tryEmit(
+            BrowserUiEvent.ShowMessage(appContext.getString(R.string.custom_dns_saved_msg)),
+        )
+    }
+
     fun toggleAllowlistForCurrentSite() {
         val host = UrlUtils.extractHost(activeTab().url)
         if (host.isNotBlank()) {
@@ -1532,6 +2073,7 @@ class BrowserViewModel(application: Application) : AndroidViewModel(application)
         currentHostByTab.remove(tabId)
         currentTitleByTab.remove(tabId)
         playbackActiveByTab.remove(tabId)
+        readerArticleByTab.remove(tabId)
         val incognitoOrigins = incognitoOriginsByTab.remove(tabId)
         webViews.remove(tabId)?.let { wv ->
             wv.stopLoading()

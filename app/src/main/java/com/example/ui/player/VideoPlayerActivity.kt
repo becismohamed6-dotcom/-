@@ -18,8 +18,16 @@ import android.util.Rational
 import android.view.PixelCopy
 import android.view.SurfaceView
 import android.view.TextureView
+import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -57,6 +65,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Forward10
@@ -77,7 +86,9 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -117,13 +128,18 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.example.R
+import com.example.data.AdBlockerEngine
 import com.example.data.DownloadManagerRepository
+import com.example.data.PlaybackPositionRepository
 import com.example.data.SettingsRepository
+import com.example.data.VideoSnifferEngine
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.SuperBrowserTheme
 import com.example.util.LocaleHelper
@@ -156,11 +172,22 @@ class VideoPlayerActivity : ComponentActivity() {
         val referer = intent?.getStringExtra(EXTRA_REFERER)
         val userAgent = intent?.getStringExtra(EXTRA_USER_AGENT)
             ?: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/131.0.0.0 Mobile Safari/537.36"
+        val isDownloadableExtra = intent?.getBooleanExtra(EXTRA_IS_DOWNLOADABLE, true) ?: true
+        val pageUrlExtra = intent?.getStringExtra(EXTRA_PAGE_URL).orEmpty()
 
         if (videoUrl.isBlank()) {
             finish()
             return
         }
+
+        val canDownload = isDownloadableExtra &&
+            !AdBlockerEngine.isAdUrl(videoUrl) &&
+            !VideoSnifferEngine.isRestrictedVideoPlatform(videoUrl) &&
+            !VideoSnifferEngine.isRestrictedVideoPlatform(pageUrlExtra) &&
+            (videoUrl.startsWith("http://", ignoreCase = true) ||
+                videoUrl.startsWith("https://", ignoreCase = true))
+
+        val isBlobStreamMode = videoUrl.startsWith("blob:", ignoreCase = true) && pageUrlExtra.isNotBlank()
 
         val settingsRepo = SettingsRepository(applicationContext)
         val settings = settingsRepo.settings.value
@@ -170,37 +197,55 @@ class VideoPlayerActivity : ComponentActivity() {
                 themeMode = settings.themeMode,
                 language = settings.language,
             ) {
-                ProVideoPlayerContent(
-                    videoUrl = videoUrl,
-                    videoTitle = videoTitle,
-                    mimeType = mimeType,
-                    formatLabel = formatLabel,
-                    sizeBytes = sizeBytes,
-                    referer = referer,
-                    userAgent = userAgent,
-                    isInPipMode = isInPipModeState,
-                    onPlayerReady = { player -> activePlayerRef = player },
-                    onLockChanged = { locked -> isTouchLockedRef = locked },
-                    onToggleRotation = { toggleOrientation() },
-                    onEnterPip = { enterPipSafely() },
-                    onDownloadVideo = {
-                        DownloadManagerRepository.getInstance(applicationContext).enqueueDownload(
-                            url = videoUrl,
-                            suggestedFileName = videoTitle,
-                            mimeType = mimeType,
-                            userAgent = userAgent,
-                            referer = referer,
-                            knownSizeBytes = sizeBytes,
-                            settings = settingsRepo.settings.value,
-                        )
-                        Toast.makeText(
-                            this@VideoPlayerActivity,
-                            getString(R.string.download_started_msg, videoTitle),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    },
-                    onClose = { finish() },
-                )
+                if (isBlobStreamMode) {
+                    WebStreamPlayerContent(
+                        pageUrl = pageUrlExtra,
+                        videoTitle = videoTitle,
+                        userAgent = userAgent,
+                        adBlockerEnabled = settings.adBlockerEnabled,
+                        allowlistedHosts = settings.allowlistedHosts,
+                        isInPipMode = isInPipModeState,
+                        onLockChanged = { locked -> isTouchLockedRef = locked },
+                        onToggleRotation = { toggleOrientation() },
+                        onEnterPip = { enterPipSafely() },
+                        onClose = { finish() },
+                    )
+                } else {
+                    ProVideoPlayerContent(
+                        videoUrl = videoUrl,
+                        videoTitle = videoTitle,
+                        mimeType = mimeType,
+                        formatLabel = formatLabel,
+                        sizeBytes = sizeBytes,
+                        referer = referer,
+                        userAgent = userAgent,
+                        canDownload = canDownload,
+                        isInPipMode = isInPipModeState,
+                        onPlayerReady = { player -> activePlayerRef = player },
+                        onLockChanged = { locked -> isTouchLockedRef = locked },
+                        onToggleRotation = { toggleOrientation() },
+                        onEnterPip = { enterPipSafely() },
+                        onDownloadVideo = {
+                            if (canDownload) {
+                                DownloadManagerRepository.getInstance(applicationContext).enqueueDownload(
+                                    url = videoUrl,
+                                    suggestedFileName = videoTitle,
+                                    mimeType = mimeType,
+                                    userAgent = userAgent,
+                                    referer = referer,
+                                    knownSizeBytes = sizeBytes,
+                                    settings = settingsRepo.settings.value,
+                                )
+                                Toast.makeText(
+                                    this@VideoPlayerActivity,
+                                    getString(R.string.download_started_msg, videoTitle),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        },
+                        onClose = { finish() },
+                    )
+                }
             }
         }
     }
@@ -279,6 +324,8 @@ class VideoPlayerActivity : ComponentActivity() {
         private const val EXTRA_VIDEO_SIZE = "extra_video_size"
         private const val EXTRA_REFERER = "extra_referer"
         private const val EXTRA_USER_AGENT = "extra_user_agent"
+        private const val EXTRA_IS_DOWNLOADABLE = "extra_is_downloadable"
+        private const val EXTRA_PAGE_URL = "extra_page_url"
 
         fun createIntent(
             context: Context,
@@ -289,6 +336,8 @@ class VideoPlayerActivity : ComponentActivity() {
             sizeBytes: Long,
             referer: String?,
             userAgent: String?,
+            isDownloadable: Boolean = true,
+            pageUrl: String? = null,
         ): Intent {
             return Intent(context, VideoPlayerActivity::class.java).apply {
                 putExtra(EXTRA_VIDEO_URL, url)
@@ -298,6 +347,257 @@ class VideoPlayerActivity : ComponentActivity() {
                 putExtra(EXTRA_VIDEO_SIZE, sizeBytes)
                 putExtra(EXTRA_REFERER, referer)
                 putExtra(EXTRA_USER_AGENT, userAgent)
+                putExtra(EXTRA_IS_DOWNLOADABLE, isDownloadable)
+                putExtra(EXTRA_PAGE_URL, pageUrl)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WebStreamPlayerContent(
+    pageUrl: String,
+    videoTitle: String,
+    userAgent: String,
+    adBlockerEnabled: Boolean,
+    allowlistedHosts: Set<String>,
+    isInPipMode: Boolean,
+    onLockChanged: (Boolean) -> Unit,
+    onToggleRotation: () -> Unit,
+    onEnterPip: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val context = LocalContext.current
+    val activity = context as? ComponentActivity
+    val pageHost = remember(pageUrl) { UrlUtils.extractHost(pageUrl) }
+    var isLocked by remember { mutableStateOf(false) }
+    var showUnlockPill by remember { mutableStateOf(false) }
+    var controlsVisible by remember { mutableStateOf(true) }
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+
+    LaunchedEffect(isLocked) {
+        onLockChanged(isLocked)
+    }
+
+    LaunchedEffect(showUnlockPill) {
+        if (showUnlockPill) {
+            delay(2500L)
+            showUnlockPill = false
+        }
+    }
+
+    BackHandler(enabled = !isInPipMode) {
+        if (isLocked) {
+            showUnlockPill = true
+        } else {
+            onClose()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            runCatching {
+                webViewRef?.stopLoading()
+                (webViewRef?.parent as? ViewGroup)?.removeView(webViewRef)
+                webViewRef?.removeAllViews()
+                webViewRef?.destroy()
+                webViewRef = null
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+    ) {
+        AndroidView(
+            factory = { ctx ->
+                WebView(ctx).apply {
+                    layoutParams = FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                    )
+                    settings.apply {
+                        javaScriptEnabled = true
+                        domStorageEnabled = true
+                        mediaPlaybackRequiresUserGesture = false
+                        useWideViewPort = true
+                        loadWithOverviewMode = true
+                        userAgentString = userAgent
+                    }
+                    runCatching {
+                        CookieManager.getInstance().setAcceptCookie(true)
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    }
+                    webChromeClient = WebChromeClient()
+                    webViewClient = object : WebViewClient() {
+                        override fun shouldInterceptRequest(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                        ): WebResourceResponse? {
+                            val reqUrl = request?.url?.toString() ?: return null
+                            if (AdBlockerEngine.shouldBlockRequest(
+                                    requestUrl = reqUrl,
+                                    pageHost = pageHost,
+                                    adBlockerEnabled = adBlockerEnabled,
+                                    allowlistedHosts = allowlistedHosts,
+                                )
+                            ) {
+                                return AdBlockerEngine.emptyBlockedResponse()
+                            }
+                            return null
+                        }
+
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            super.onPageFinished(view, url)
+                            if (adBlockerEnabled && !AdBlockerEngine.isSiteAllowlisted(pageHost, allowlistedHosts)) {
+                                view?.evaluateJavascript(AdBlockerEngine.AD_HIDE_CSS_JS, null)
+                            }
+                            view?.evaluateJavascript(
+                                """
+                                (function() {
+                                    try {
+                                        var v = document.querySelector('video');
+                                        if (v) {
+                                            v.style.position = 'fixed';
+                                            v.style.inset = '0';
+                                            v.style.width = '100vw';
+                                            v.style.height = '100vh';
+                                            v.style.maxWidth = '100vw';
+                                            v.style.maxHeight = '100vh';
+                                            v.style.zIndex = '2147483647';
+                                            v.style.backgroundColor = '#000';
+                                            v.style.objectFit = 'contain';
+                                            v.controls = true;
+                                            if (v.paused) { v.play().catch(function(){}); }
+                                        }
+                                    } catch (e) {}
+                                })();
+                                """.trimIndent(),
+                                null,
+                            )
+                        }
+                    }
+                    loadUrl(pageUrl)
+                    webViewRef = this
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+        )
+
+        if (isLocked && !isInPipMode) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(Unit) {
+                        detectTapGestures { showUnlockPill = !showUnlockPill }
+                    },
+            )
+            if (showUnlockPill) {
+                Surface(
+                    shape = RoundedCornerShape(24.dp),
+                    color = Color.Black.copy(alpha = 0.85f),
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .clickable {
+                            isLocked = false
+                            showUnlockPill = false
+                            controlsVisible = true
+                        },
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = Color.White,
+                        )
+                        Text(
+                            text = stringResource(R.string.player_unlock_touch),
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = !isInPipMode && !isLocked && controlsVisible,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.align(Alignment.TopCenter),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(Color.Black.copy(alpha = 0.78f), Color.Transparent),
+                        ),
+                    )
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                IconButton(
+                    onClick = onClose,
+                    modifier = Modifier.testTag("player_back_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.nav_back),
+                        tint = Color.White,
+                    )
+                }
+                Text(
+                    text = videoTitle,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = Color.White,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    IconButton(
+                        onClick = onEnterPip,
+                        modifier = Modifier.testTag("player_pip_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.PictureInPictureAlt,
+                            contentDescription = stringResource(R.string.player_pip),
+                            tint = Color.White,
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = {
+                        isLocked = true
+                        showUnlockPill = true
+                    },
+                    modifier = Modifier.testTag("player_lock_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Lock,
+                        contentDescription = stringResource(R.string.player_lock_touch),
+                        tint = Color.White,
+                    )
+                }
+                IconButton(
+                    onClick = onToggleRotation,
+                    modifier = Modifier.testTag("player_rotate_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ScreenRotation,
+                        contentDescription = stringResource(R.string.player_rotate_screen),
+                        tint = Color.White,
+                    )
+                }
             }
         }
     }
@@ -313,6 +613,7 @@ private fun ProVideoPlayerContent(
     sizeBytes: Long,
     referer: String?,
     userAgent: String,
+    canDownload: Boolean,
     isInPipMode: Boolean,
     onPlayerReady: (ExoPlayer?) -> Unit,
     onLockChanged: (Boolean) -> Unit,
@@ -330,10 +631,14 @@ private fun ProVideoPlayerContent(
         audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
     }
 
+    val positionRepo = remember { PlaybackPositionRepository(context) }
+    val savedResumeMs = remember(videoUrl) { positionRepo.getSavedPositionMs(videoUrl) }
+    var showResumeBanner by remember(videoUrl) { mutableStateOf(savedResumeMs > 0L) }
+
     var isPlaying by remember { mutableStateOf(true) }
     var isBuffering by remember { mutableStateOf(true) }
     var hasError by remember { mutableStateOf(false) }
-    var currentPosMs by remember { mutableLongStateOf(0L) }
+    var currentPosMs by remember { mutableLongStateOf(savedResumeMs) }
     var bufferedPosMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(0L) }
     var isSeekingSlider by remember { mutableStateOf(false) }
@@ -344,6 +649,15 @@ private fun ProVideoPlayerContent(
     var showSpeedMenu by remember { mutableStateOf(false) }
     var isMuted by remember { mutableStateOf(false) }
     var isLooping by remember { mutableStateOf(false) }
+    var resizeModeIndex by remember { mutableIntStateOf(0) }
+    val resizeModes = remember {
+        listOf(
+            AspectRatioFrameLayout.RESIZE_MODE_FIT,
+            AspectRatioFrameLayout.RESIZE_MODE_FILL,
+            AspectRatioFrameLayout.RESIZE_MODE_ZOOM,
+        )
+    }
+    val currentResizeMode = resizeModes[resizeModeIndex % resizeModes.size]
     var controlsVisible by remember { mutableStateOf(true) }
     var interactionTick by remember { mutableIntStateOf(0) }
     var isLocked by remember { mutableStateOf(false) }
@@ -382,6 +696,7 @@ private fun ProVideoPlayerContent(
             .setUserAgent(userAgent)
             .setAllowCrossProtocolRedirects(true)
             .setDefaultRequestProperties(headers)
+        val dataSourceFactory = DefaultDataSource.Factory(context, httpFactory)
 
         val mediaItemBuilder = MediaItem.Builder().setUri(videoUrl)
         if (formatLabel.equals("HLS", ignoreCase = true) ||
@@ -392,10 +707,13 @@ private fun ProVideoPlayerContent(
         }
 
         ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(httpFactory))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(dataSourceFactory))
             .build()
             .apply {
                 setMediaItem(mediaItemBuilder.build())
+                if (savedResumeMs > 0L) {
+                    seekTo(savedResumeMs)
+                }
                 prepare()
                 playWhenReady = true
             }
@@ -406,6 +724,13 @@ private fun ProVideoPlayerContent(
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
+                if (!playing) {
+                    positionRepo.savePosition(
+                        videoUrl = videoUrl,
+                        positionMs = exoPlayer.currentPosition.coerceAtLeast(0L),
+                        durationMs = exoPlayer.duration.coerceAtLeast(0L),
+                    )
+                }
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -414,6 +739,9 @@ private fun ProVideoPlayerContent(
                     durationMs = exoPlayer.duration.coerceAtLeast(0L)
                 } else if (playbackState == Player.STATE_ENDED) {
                     controlsVisible = true
+                    if (!isLooping) {
+                        positionRepo.clearPosition(videoUrl)
+                    }
                 }
             }
 
@@ -425,12 +753,18 @@ private fun ProVideoPlayerContent(
         exoPlayer.addListener(listener)
         onDispose {
             onPlayerReady(null)
+            positionRepo.savePosition(
+                videoUrl = videoUrl,
+                positionMs = exoPlayer.currentPosition.coerceAtLeast(0L),
+                durationMs = exoPlayer.duration.coerceAtLeast(0L),
+            )
             exoPlayer.removeListener(listener)
             exoPlayer.release()
         }
     }
 
     LaunchedEffect(exoPlayer, isSeekingSlider) {
+        var saveCounter = 0
         while (true) {
             if (!isSeekingSlider && gestureMode != PlayerGestureMode.SEEK) {
                 currentPosMs = exoPlayer.currentPosition.coerceAtLeast(0L)
@@ -439,8 +773,19 @@ private fun ProVideoPlayerContent(
                 if (durationMs > 0L) {
                     seekFraction = (currentPosMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
                 }
+                saveCounter++
+                if (saveCounter % 10 == 0 && exoPlayer.isPlaying) {
+                    positionRepo.savePosition(videoUrl, currentPosMs, durationMs)
+                }
             }
             delay(250L)
+        }
+    }
+
+    LaunchedEffect(showResumeBanner) {
+        if (showResumeBanner) {
+            delay(4500L)
+            showResumeBanner = false
         }
     }
 
@@ -645,11 +990,13 @@ private fun ProVideoPlayerContent(
                     player = exoPlayer
                     useController = false
                     keepScreenOn = true
+                    resizeMode = currentResizeMode
                     playerViewRef = this
                 }
             },
             update = { view ->
                 view.player = exoPlayer
+                view.resizeMode = currentResizeMode
                 playerViewRef = view
             },
             modifier = Modifier.fillMaxSize(),
@@ -683,10 +1030,16 @@ private fun ProVideoPlayerContent(
                     style = MaterialTheme.typography.bodyMedium,
                     color = Color.White,
                 )
-                Button(onClick = onDownloadVideo) {
-                    Icon(Icons.Rounded.Download, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(stringResource(R.string.player_download_btn))
+                if (canDownload) {
+                    Button(onClick = onDownloadVideo) {
+                        Icon(Icons.Rounded.Download, contentDescription = null)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.player_download_btn))
+                    }
+                } else {
+                    Button(onClick = onClose) {
+                        Text(stringResource(R.string.close))
+                    }
                 }
             }
         }
@@ -709,6 +1062,54 @@ private fun ProVideoPlayerContent(
                     controlsVisible = true
                 },
             )
+
+            AnimatedVisibility(
+                visible = showResumeBanner && savedResumeMs > 0L && !isLocked && !hasError,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(bottom = 112.dp),
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color.Black.copy(alpha = 0.82f),
+                    tonalElevation = 4.dp,
+                    modifier = Modifier.testTag("player_resume_banner"),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.player_resumed_from,
+                                formatPlayerDuration(savedResumeMs),
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White,
+                        )
+                        TextButton(
+                            onClick = {
+                                showResumeBanner = false
+                                positionRepo.clearPosition(videoUrl)
+                                exoPlayer.seekTo(0L)
+                                currentPosMs = 0L
+                                seekFraction = 0f
+                            },
+                            modifier = Modifier.testTag("player_start_over_button"),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.player_start_over),
+                                color = Color(0xFF3B82F6),
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                }
+            }
         }
 
         AnimatedVisibility(
@@ -822,26 +1223,28 @@ private fun ProVideoPlayerContent(
                         )
                     }
 
-                    // Download Video Button
-                    Button(
-                        onClick = onDownloadVideo,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.tertiary,
-                            contentColor = MaterialTheme.colorScheme.onTertiary,
-                        ),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.testTag("player_download_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Download,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.download_video),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
+                    // Download Video Button — only shown when a genuine, non-ad downloadable URL exists
+                    if (canDownload) {
+                        Button(
+                            onClick = onDownloadVideo,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = MaterialTheme.colorScheme.tertiary,
+                                contentColor = MaterialTheme.colorScheme.onTertiary,
+                            ),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier.testTag("player_download_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Download,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.download_video),
+                                style = MaterialTheme.typography.labelMedium,
+                            )
+                        }
                     }
                 }
 
@@ -1017,6 +1420,7 @@ private fun ProVideoPlayerContent(
                                     isMuted = !isMuted
                                     exoPlayer.volume = if (isMuted) 0f else 1f
                                 },
+                                modifier = Modifier.testTag("player_mute_button"),
                             ) {
                                 Icon(
                                     imageVector = if (isMuted) {
@@ -1025,7 +1429,31 @@ private fun ProVideoPlayerContent(
                                         Icons.AutoMirrored.Rounded.VolumeUp
                                     },
                                     contentDescription = stringResource(R.string.player_mute),
-                                    tint = Color.White,
+                                    tint = if (isMuted) Color(0xFF1E78FF) else Color.White,
+                                )
+                            }
+
+                            IconButton(
+                                onClick = {
+                                    interactionTick++
+                                    resizeModeIndex = (resizeModeIndex + 1) % resizeModes.size
+                                    val modeLabelRes = when (resizeModes[resizeModeIndex]) {
+                                        AspectRatioFrameLayout.RESIZE_MODE_FILL -> R.string.player_aspect_fill
+                                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM -> R.string.player_aspect_zoom
+                                        else -> R.string.player_aspect_fit
+                                    }
+                                    Toast.makeText(
+                                        context,
+                                        context.getString(modeLabelRes),
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                },
+                                modifier = Modifier.testTag("player_aspect_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AspectRatio,
+                                    contentDescription = stringResource(R.string.player_aspect_ratio),
+                                    tint = if (resizeModeIndex != 0) Color(0xFF1E78FF) else Color.White,
                                 )
                             }
 
