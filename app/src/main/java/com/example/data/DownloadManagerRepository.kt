@@ -55,39 +55,7 @@ class DownloadManagerRepository(context: Context) {
     private val notifier = DownloadNotificationHelper(appContext)
     private val partsDir = File(appContext.filesDir, "download_parts").apply { mkdirs() }
 
-    @Volatile
-    private var customDnsEnabled: Boolean = false
-
-    @Volatile
-    private var activeDnsPreset: DnsPreset = DnsPreset.CLOUDFLARE
-
-    @Volatile
-    private var customDnsAddress: String = DnsPreset.CLOUDFLARE.address
-
-    private val dohLookupClient = OkHttpClient.Builder()
-        .connectTimeout(3, TimeUnit.SECONDS)
-        .readTimeout(3, TimeUnit.SECONDS)
-        .build()
-
-    private val customOkHttpDns = object : Dns {
-        override fun lookup(hostname: String): List<InetAddress> {
-            if (customDnsEnabled) {
-                val resolved = resolveViaCustomDohOrNull(hostname)
-                if (resolved.isNotEmpty()) {
-                    return resolved
-                }
-            }
-            return Dns.SYSTEM.lookup(hostname)
-        }
-    }
-
-    private val httpClient = OkHttpClient.Builder()
-        .dns(customOkHttpDns)
-        .followRedirects(true)
-        .followSslRedirects(true)
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(60, TimeUnit.SECONDS)
-        .build()
+    private val httpClient = CustomDnsResolver.sharedHttpClient
 
     private val activeJobs = ConcurrentHashMap<String, Job>()
     private val activeCalls = ConcurrentHashMap<String, Call>()
@@ -97,55 +65,7 @@ class DownloadManagerRepository(context: Context) {
     val downloads: StateFlow<List<DownloadItem>> = _downloads.asStateFlow()
 
     fun updateDnsSettings(settings: BrowserSettings) {
-        customDnsEnabled = settings.customDnsEnabled
-        activeDnsPreset = settings.dnsPreset
-        customDnsAddress = settings.customDnsAddress.trim()
-    }
-
-    private fun resolveViaCustomDohOrNull(hostname: String): List<InetAddress> {
-        return try {
-            val dohEndpoint = resolveDohEndpoint() ?: return emptyList()
-            val encodedHost = URLEncoder.encode(hostname, StandardCharsets.UTF_8.name())
-            val separator = if (dohEndpoint.contains('?')) '&' else '?'
-            val url = "$dohEndpoint${separator}name=$encodedHost&type=A"
-            val req = Request.Builder()
-                .url(url)
-                .header("Accept", "application/dns-json")
-                .build()
-            dohLookupClient.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return emptyList()
-                val bodyStr = resp.body?.string() ?: return emptyList()
-                val json = JSONObject(bodyStr)
-                val answers = json.optJSONArray("Answer") ?: return emptyList()
-                buildList {
-                    for (i in 0 until answers.length()) {
-                        val ans = answers.optJSONObject(i) ?: continue
-                        if (ans.optInt("type", -1) == 1) {
-                            val ip = ans.optString("data").trim()
-                            if (ip.isNotEmpty()) {
-                                runCatching { add(InetAddress.getByName(ip)) }
-                            }
-                        }
-                    }
-                }
-            }
-        } catch (_: Throwable) {
-            emptyList()
-        }
-    }
-
-    private fun resolveDohEndpoint(): String? {
-        val raw = customDnsAddress.trim()
-        if (raw.startsWith("https://", ignoreCase = true)) {
-            return raw
-        }
-        val preset = activeDnsPreset
-        if (preset != DnsPreset.CUSTOM && preset.dohEndpoint != null) {
-            return preset.dohEndpoint
-        }
-        return DnsPreset.entries.firstOrNull {
-            it != DnsPreset.CUSTOM && it.address.equals(raw, ignoreCase = true)
-        }?.dohEndpoint
+        CustomDnsResolver.updateSettings(settings)
     }
 
     suspend fun probeFileSize(
@@ -203,6 +123,7 @@ class DownloadManagerRepository(context: Context) {
         referer: String?,
         knownSizeBytes: Long = -1L,
         settings: BrowserSettings,
+        originHeader: String? = null,
         onCompleted: (DownloadItem) -> Unit = {},
         onFailed: (DownloadItem) -> Unit = {},
     ): DownloadItem {
@@ -223,6 +144,7 @@ class DownloadManagerRepository(context: Context) {
             status = DownloadStatus.QUEUED,
             filePathDisplay = "$destinationLabel/$fileName",
             referer = referer,
+            originHeader = originHeader?.takeIf { it.isNotBlank() },
         )
 
         pausedIds.remove(id)
@@ -399,6 +321,7 @@ class DownloadManagerRepository(context: Context) {
         userAgent: String,
         cookies: String?,
         referer: String?,
+        originHeader: String? = null,
     ): Request.Builder {
         return Request.Builder()
             .url(url)
@@ -412,8 +335,39 @@ class DownloadManagerRepository(context: Context) {
                         referer.startsWith("https://", ignoreCase = true))
                 ) {
                     header("Referer", referer)
+                    val resolvedOrigin = originHeader?.takeIf { it.isNotBlank() } ?: runCatching {
+                        val uri = java.net.URI(referer)
+                        if (!uri.scheme.isNullOrBlank() && !uri.authority.isNullOrBlank()) {
+                            "${uri.scheme}://${uri.authority}"
+                        } else {
+                            null
+                        }
+                    }.getOrNull()
+                    if (!resolvedOrigin.isNullOrBlank()) {
+                        header("Origin", resolvedOrigin)
+                    }
+                } else if (!originHeader.isNullOrBlank()) {
+                    header("Origin", originHeader)
                 }
             }
+    }
+
+    private fun isHlsDownloadTarget(url: String, mimeType: String): Boolean {
+        val lower = url.lowercase(Locale.US)
+        return mimeType.contains("mpegurl", ignoreCase = true) ||
+            lower.contains(".m3u8") ||
+            lower.contains("format=m3u8") ||
+            lower.contains("type=m3u8")
+    }
+
+    private fun ensureTsExtension(fileName: String): String {
+        val base = when {
+            fileName.endsWith(".m3u8", ignoreCase = true) -> fileName.dropLast(5)
+            fileName.endsWith(".ts", ignoreCase = true) -> return fileName
+            fileName.contains('.') -> fileName.substringBeforeLast('.')
+            else -> fileName
+        }.ifBlank { "video_${System.currentTimeMillis()}" }
+        return "$base.ts"
     }
 
     private suspend fun executeDownload(
@@ -436,124 +390,242 @@ class DownloadManagerRepository(context: Context) {
 
             updateItem(item.id) { it.copy(status = DownloadStatus.DOWNLOADING) }
 
-            val cookies = runCatching { CookieManager.getInstance().getCookie(item.url) }.getOrNull()
-            val canAttemptRange = resumeFromBytes > 0L && partFile.exists()
-
-            val requestBuilder = buildRequestBuilder(item.url, userAgent, cookies, item.referer).get()
-            if (canAttemptRange) {
-                requestBuilder.header("Range", "bytes=$resumeFromBytes-")
+            val streamCookies = runCatching { CookieManager.getInstance().getCookie(item.url) }.getOrNull()
+            val refererCookies = if (!item.referer.isNullOrBlank()) {
+                runCatching { CookieManager.getInstance().getCookie(item.referer) }.getOrNull()
+            } else {
+                null
             }
-
-            val call = httpClient.newCall(requestBuilder.build())
-            activeCalls[item.id] = call
+            val cookies = streamCookies?.takeIf { it.isNotBlank() } ?: refererCookies
 
             var effectiveMime = item.mimeType
             var resolvedFileName = item.fileName
             var totalLength = item.totalBytes
-            var downloaded = if (canAttemptRange) resumeFromBytes else 0L
+            var downloaded = 0L
             var alreadyCompleteOnServer = false
 
-            call.execute().use { response ->
-                if (response.code == 416 && canAttemptRange) {
-                    // Range Not Satisfiable — check if the file was actually already downloaded completely
-                    if (item.totalBytes > 0L && partFile.length() >= item.totalBytes) {
-                        alreadyCompleteOnServer = true
-                        totalLength = partFile.length()
-                        downloaded = totalLength
-                    } else {
-                        // Otherwise restart safely from byte 0
-                        runCatching { partFile.delete() }
-                        executeDownload(
-                            item = item.copy(downloadedBytes = 0L),
-                            resumeFromBytes = 0L,
+            if (isHlsDownloadTarget(item.url, item.mimeType)) {
+                val assessment = HlsPlaylistParser.assessForDownload(
+                    playlistUrl = item.url,
+                    userAgent = userAgent,
+                    referer = item.referer,
+                    originHeader = item.originHeader,
+                )
+                when (assessment.status) {
+                    HlsDownloadProtection.ENCRYPTED_OR_PROTECTED -> {
+                        throw IllegalStateException("Protected or encrypted HLS stream cannot be downloaded directly")
+                    }
+                    HlsDownloadProtection.LIVE_UNSUPPORTED -> {
+                        throw IllegalStateException("Live HLS streams cannot be downloaded directly")
+                    }
+                    HlsDownloadProtection.BLOCKED_OR_RESTRICTED -> {
+                        throw IllegalStateException("Restricted HLS stream (HTTP ${assessment.httpCode})")
+                    }
+                    HlsDownloadProtection.DOWNLOADABLE_TS -> Unit
+                }
+
+                val segments = assessment.segmentUrls
+                if (segments.isEmpty()) {
+                    throw IllegalStateException("No downloadable HLS segments found")
+                }
+
+                effectiveMime = "video/mp2t"
+                resolvedFileName = ensureTsExtension(item.fileName)
+                val totalSegments = segments.size
+                val startTimeMs = System.currentTimeMillis()
+                var lastUiEmitMs = startTimeMs
+                var lastNotifEmitMs = startTimeMs
+                var smoothedSpeedBps = 0.0
+
+                FileOutputStream(partFile, false).use { output ->
+                    val buffer = ByteArray(16 * 1024)
+                    for ((segIdx, segUrl) in segments.withIndex()) {
+                        if (pausedIds.contains(item.id) || !coroutineContext.isActive) break
+                        val segCookies = runCatching { CookieManager.getInstance().getCookie(segUrl) }.getOrNull()
+                            ?.takeIf { it.isNotBlank() } ?: cookies
+                        val segReq = buildRequestBuilder(
+                            url = segUrl,
                             userAgent = userAgent,
-                            settings = settings,
-                            onCompleted = onCompleted,
-                            onFailed = onFailed,
-                        )
-                        return
-                    }
-                } else {
-                    if (!response.isSuccessful) {
-                        throw IllegalStateException("HTTP ${response.code}")
-                    }
-                    val body = response.body ?: throw IllegalStateException("Empty response body")
-                    val isPartialContent = response.code == 206 && canAttemptRange
-
-                    val headerMime = response.header("Content-Type")?.substringBefore(';')?.trim()
-                    if (!headerMime.isNullOrBlank() && headerMime != "application/octet-stream") {
-                        effectiveMime = headerMime
-                    }
-
-                    resolvedFileName = refineFileNameFromHeaders(
-                        fallbackName = item.fileName,
-                        contentDisposition = response.header("Content-Disposition"),
-                        url = response.request.url.toString(),
-                        mimeType = effectiveMime,
-                    )
-
-                    val bodyLength = body.contentLength()
-                    totalLength = if (isPartialContent) {
-                        val contentRange = response.header("Content-Range")
-                        val rangeTotal = contentRange?.substringAfter('/', "")?.trim()?.toLongOrNull()
-                        when {
-                            rangeTotal != null && rangeTotal > 0L -> rangeTotal
-                            bodyLength > 0L -> resumeFromBytes + bodyLength
-                            else -> item.totalBytes
-                        }
-                    } else {
-                        if (bodyLength > 0L) bodyLength else item.totalBytes
-                    }
-
-                    val appendMode = isPartialContent
-                    downloaded = if (appendMode) resumeFromBytes else 0L
-                    var sessionDownloaded = 0L
-                    val startTimeMs = System.currentTimeMillis()
-                    var lastUiEmitMs = startTimeMs
-                    var lastNotifEmitMs = startTimeMs
-                    var smoothedSpeedBps = 0.0
-
-                    body.byteStream().use { input ->
-                        FileOutputStream(partFile, appendMode).use { output ->
-                            val buffer = ByteArray(16 * 1024)
-                            while (coroutineContext.isActive && !pausedIds.contains(item.id)) {
-                                val read = input.read(buffer)
-                                if (read == -1) break
-                                output.write(buffer, 0, read)
-                                downloaded += read
-                                sessionDownloaded += read
-
-                                val now = System.currentTimeMillis()
-                                if (now - lastUiEmitMs >= 250L) {
-                                    lastUiEmitMs = now
-                                    val stats = computeProgressStats(
-                                        downloadedTotalBytes = downloaded,
-                                        sessionBytes = sessionDownloaded,
-                                        totalBytes = totalLength,
-                                        elapsedMs = (now - startTimeMs).coerceAtLeast(1L),
-                                        prevSmoothedSpeed = smoothedSpeedBps,
-                                    )
-                                    smoothedSpeedBps = stats.smoothedSpeedBps
-
-                                    val progressSnapshot = item.copy(
-                                        fileName = resolvedFileName,
-                                        mimeType = effectiveMime,
-                                        status = DownloadStatus.DOWNLOADING,
-                                        downloadedBytes = downloaded,
-                                        totalBytes = totalLength,
-                                        progressPercent = stats.percent,
-                                        etaSeconds = stats.etaSeconds,
-                                        speedBytesPerSec = stats.smoothedSpeedBps.toLong(),
-                                    )
-                                    updateItem(item.id) { progressSnapshot }
-
-                                    if (now - lastNotifEmitMs >= 700L) {
-                                        lastNotifEmitMs = now
-                                        notifier.notifyDownloadProgress(progressSnapshot)
-                                    }
+                            cookies = segCookies,
+                            referer = item.referer,
+                            originHeader = item.originHeader,
+                        ).get().build()
+                        val segCall = httpClient.newCall(segReq)
+                        activeCalls[item.id] = segCall
+                        segCall.execute().use { segResp ->
+                            if (!segResp.isSuccessful) {
+                                throw IllegalStateException("HLS segment HTTP ${segResp.code}")
+                            }
+                            val segBody = segResp.body ?: throw IllegalStateException("Empty HLS segment")
+                            segBody.byteStream().use { input ->
+                                while (coroutineContext.isActive && !pausedIds.contains(item.id)) {
+                                    val read = input.read(buffer)
+                                    if (read == -1) break
+                                    output.write(buffer, 0, read)
+                                    downloaded += read
                                 }
                             }
-                            output.flush()
+                        }
+
+                        val completedSegs = segIdx + 1
+                        val estTotalBytes = ((downloaded.toDouble() / completedSegs.toDouble()) * totalSegments)
+                            .toLong()
+                            .coerceAtLeast(downloaded)
+                        totalLength = if (completedSegs == totalSegments) downloaded else estTotalBytes
+                        val now = System.currentTimeMillis()
+                        if (now - lastUiEmitMs >= 200L || completedSegs == totalSegments) {
+                            lastUiEmitMs = now
+                            val elapsed = (now - startTimeMs).coerceAtLeast(1L)
+                            val instantAvgSpeed = (downloaded * 1000.0) / elapsed
+                            smoothedSpeedBps = if (smoothedSpeedBps <= 0.0) {
+                                instantAvgSpeed
+                            } else {
+                                smoothedSpeedBps * 0.65 + instantAvgSpeed * 0.35
+                            }
+                            val pct = ((completedSegs * 100L) / totalSegments).toInt().coerceIn(0, 100)
+                            val eta = if (smoothedSpeedBps > 10.0 && totalLength > downloaded) {
+                                ((totalLength - downloaded) / smoothedSpeedBps).toLong().coerceAtLeast(0L)
+                            } else {
+                                0L
+                            }
+                            val progressSnapshot = item.copy(
+                                fileName = resolvedFileName,
+                                mimeType = effectiveMime,
+                                status = DownloadStatus.DOWNLOADING,
+                                downloadedBytes = downloaded,
+                                totalBytes = totalLength,
+                                progressPercent = pct,
+                                etaSeconds = eta,
+                                speedBytesPerSec = smoothedSpeedBps.toLong(),
+                            )
+                            updateItem(item.id) { progressSnapshot }
+                            if (now - lastNotifEmitMs >= 700L) {
+                                lastNotifEmitMs = now
+                                notifier.notifyDownloadProgress(progressSnapshot)
+                            }
+                        }
+                    }
+                    output.flush()
+                }
+            } else {
+                val canAttemptRange = resumeFromBytes > 0L && partFile.exists()
+                val requestBuilder = buildRequestBuilder(
+                    url = item.url,
+                    userAgent = userAgent,
+                    cookies = cookies,
+                    referer = item.referer,
+                    originHeader = item.originHeader,
+                ).get()
+                if (canAttemptRange) {
+                    requestBuilder.header("Range", "bytes=$resumeFromBytes-")
+                }
+
+                val call = httpClient.newCall(requestBuilder.build())
+                activeCalls[item.id] = call
+                downloaded = if (canAttemptRange) resumeFromBytes else 0L
+
+                call.execute().use { response ->
+                    if (response.code == 416 && canAttemptRange) {
+                        // Range Not Satisfiable — check if the file was actually already downloaded completely
+                        if (item.totalBytes > 0L && partFile.length() >= item.totalBytes) {
+                            alreadyCompleteOnServer = true
+                            totalLength = partFile.length()
+                            downloaded = totalLength
+                        } else {
+                            // Otherwise restart safely from byte 0
+                            runCatching { partFile.delete() }
+                            executeDownload(
+                                item = item.copy(downloadedBytes = 0L),
+                                resumeFromBytes = 0L,
+                                userAgent = userAgent,
+                                settings = settings,
+                                onCompleted = onCompleted,
+                                onFailed = onFailed,
+                            )
+                            return
+                        }
+                    } else {
+                        if (!response.isSuccessful) {
+                            throw IllegalStateException("HTTP ${response.code}")
+                        }
+                        val body = response.body ?: throw IllegalStateException("Empty response body")
+                        val isPartialContent = response.code == 206 && canAttemptRange
+
+                        val headerMime = response.header("Content-Type")?.substringBefore(';')?.trim()
+                        if (!headerMime.isNullOrBlank() && headerMime != "application/octet-stream") {
+                            effectiveMime = headerMime
+                        }
+
+                        resolvedFileName = refineFileNameFromHeaders(
+                            fallbackName = item.fileName,
+                            contentDisposition = response.header("Content-Disposition"),
+                            url = response.request.url.toString(),
+                            mimeType = effectiveMime,
+                        )
+
+                        val bodyLength = body.contentLength()
+                        totalLength = if (isPartialContent) {
+                            val contentRange = response.header("Content-Range")
+                            val rangeTotal = contentRange?.substringAfter('/', "")?.trim()?.toLongOrNull()
+                            when {
+                                rangeTotal != null && rangeTotal > 0L -> rangeTotal
+                                bodyLength > 0L -> resumeFromBytes + bodyLength
+                                else -> item.totalBytes
+                            }
+                        } else {
+                            if (bodyLength > 0L) bodyLength else item.totalBytes
+                        }
+
+                        val appendMode = isPartialContent
+                        downloaded = if (appendMode) resumeFromBytes else 0L
+                        var sessionDownloaded = 0L
+                        val startTimeMs = System.currentTimeMillis()
+                        var lastUiEmitMs = startTimeMs
+                        var lastNotifEmitMs = startTimeMs
+                        var smoothedSpeedBps = 0.0
+
+                        body.byteStream().use { input ->
+                            FileOutputStream(partFile, appendMode).use { output ->
+                                val buffer = ByteArray(16 * 1024)
+                                while (coroutineContext.isActive && !pausedIds.contains(item.id)) {
+                                    val read = input.read(buffer)
+                                    if (read == -1) break
+                                    output.write(buffer, 0, read)
+                                    downloaded += read
+                                    sessionDownloaded += read
+
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastUiEmitMs >= 250L) {
+                                        lastUiEmitMs = now
+                                        val stats = computeProgressStats(
+                                            downloadedTotalBytes = downloaded,
+                                            sessionBytes = sessionDownloaded,
+                                            totalBytes = totalLength,
+                                            elapsedMs = (now - startTimeMs).coerceAtLeast(1L),
+                                            prevSmoothedSpeed = smoothedSpeedBps,
+                                        )
+                                        smoothedSpeedBps = stats.smoothedSpeedBps
+
+                                        val progressSnapshot = item.copy(
+                                            fileName = resolvedFileName,
+                                            mimeType = effectiveMime,
+                                            status = DownloadStatus.DOWNLOADING,
+                                            downloadedBytes = downloaded,
+                                            totalBytes = totalLength,
+                                            progressPercent = stats.percent,
+                                            etaSeconds = stats.etaSeconds,
+                                            speedBytesPerSec = stats.smoothedSpeedBps.toLong(),
+                                        )
+                                        updateItem(item.id) { progressSnapshot }
+
+                                        if (now - lastNotifEmitMs >= 700L) {
+                                            lastNotifEmitMs = now
+                                            notifier.notifyDownloadProgress(progressSnapshot)
+                                        }
+                                    }
+                                }
+                                output.flush()
+                            }
                         }
                     }
                 }
@@ -941,6 +1013,7 @@ class DownloadManagerRepository(context: Context) {
                     put("localUriString", item.localUriString ?: JSONObject.NULL)
                     put("filePathDisplay", item.filePathDisplay)
                     put("referer", item.referer ?: JSONObject.NULL)
+                    put("originHeader", item.originHeader ?: JSONObject.NULL)
                     put("createdAtMs", item.createdAtMs)
                     put("errorMessage", item.errorMessage ?: JSONObject.NULL)
                 }
@@ -987,6 +1060,7 @@ class DownloadManagerRepository(context: Context) {
                             localUriString = obj.optString("localUriString").takeIf { it.isNotBlank() && it != "null" },
                             filePathDisplay = obj.optString("filePathDisplay", ""),
                             referer = obj.optString("referer").takeIf { it.isNotBlank() && it != "null" },
+                            originHeader = obj.optString("originHeader").takeIf { it.isNotBlank() && it != "null" },
                             createdAtMs = obj.optLong("createdAtMs", System.currentTimeMillis()),
                             errorMessage = obj.optString("errorMessage").takeIf { it.isNotBlank() && it != "null" },
                         ),

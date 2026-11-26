@@ -158,10 +158,14 @@ fun SuperBrowserRoot(
     val showShieldSheet by viewModel.showShieldSheet.collectAsStateWithLifecycle()
     val fullscreenCustomView by viewModel.fullscreenCustomView.collectAsStateWithLifecycle()
     val playingVideoPrompt by viewModel.playingVideoPrompt.collectAsStateWithLifecycle()
+    val activeWebVideoSpeed by viewModel.activeWebVideoSpeed.collectAsStateWithLifecycle()
+    val activeWebVideoScale by viewModel.activeWebVideoScale.collectAsStateWithLifecycle()
+    val videoRescanState by viewModel.videoRescanState.collectAsStateWithLifecycle()
     val pendingPopupRequest by viewModel.pendingPopupRequest.collectAsStateWithLifecycle()
     val pendingDownloadConfirm by viewModel.pendingDownloadConfirm.collectAsStateWithLifecycle()
     val findInPageState by viewModel.findInPageState.collectAsStateWithLifecycle()
     val activeReaderArticle by viewModel.activeReaderArticle.collectAsStateWithLifecycle()
+    val dnsTestStatus by viewModel.dnsTestStatus.collectAsStateWithLifecycle()
 
     val activeTab = tabs.firstOrNull { it.id == activeTabId } ?: tabs.first()
     val isActiveBookmarked = remember(activeTab.url, activeTab.isHomePage, bookmarks) {
@@ -266,6 +270,11 @@ fun SuperBrowserRoot(
                         userAgent = event.userAgent,
                         isDownloadable = event.video.isDownloadable,
                         pageUrl = event.video.pageUrl,
+                        isLive = event.video.isLive,
+                        initialSpeed = event.initialSpeed,
+                        initialResizeMode = event.initialResizeMode,
+                        originHeader = event.originHeader,
+                        qualityVariants = event.video.qualityVariants,
                     )
                     context.startActivity(intent)
                 }
@@ -383,7 +392,9 @@ fun SuperBrowserRoot(
                     onToggleDesktopMode = { viewModel.toggleDesktopModeForActiveTab() },
                     onFindInPage = { viewModel.openFindInPage() },
                     onToggleReaderMode = { viewModel.toggleReaderModeForActiveTab() },
+                    onToggleMuteAudio = { viewModel.toggleMuteAudioForActiveTab() },
                     onReloadWithoutCache = { viewModel.reloadWithoutCacheActiveTab() },
+                    onForceOpenVideoPlayer = { viewModel.forceOpenCurrentPageInVideoPlayer() },
                     onNewIncognitoTab = { viewModel.openNewIncognitoTab() },
                     onOpenBookmarks = { viewModel.navigateToDestination(MainDestination.BOOKMARKS) },
                     onOpenHistory = { viewModel.navigateToDestination(MainDestination.HISTORY) },
@@ -413,13 +424,20 @@ fun SuperBrowserRoot(
                             quickAccessSites = viewModel.quickAccessSites,
                             bookmarks = bookmarks,
                             playingVideoPrompt = playingVideoPrompt,
+                            activeWebVideoSpeed = activeWebVideoSpeed,
+                            activeWebVideoScale = activeWebVideoScale,
+                            videoRescanState = videoRescanState,
                             findInPage = findInPageState,
                             readerArticle = activeReaderArticle,
                             webViewProvider = { id -> viewModel.getOrCreateWebView(id) },
                             onOpenUrl = { url -> viewModel.loadInputInActiveTab(url) },
                             onOpenVideosSheet = { viewModel.setShowVideosSheet(true) },
-                            onPlayVideoInPlayer = { video -> viewModel.openVideoPlayer(video) },
-                            onDismissPlayingPrompt = { viewModel.dismissPlayingVideoPrompt() },
+                            onPlayVideoInPlayer = { video -> viewModel.openPlayingVideoInFullscreenPlayer(video) },
+                            onDownloadVideo = { video -> viewModel.downloadVideoFromQuickAction(video) },
+                            onSetWebVideoSpeed = { speed -> viewModel.setActiveWebVideoSpeed(speed) },
+                            onSetWebVideoScale = { scale -> viewModel.setActiveWebVideoScale(scale) },
+                            onRescanVideos = { viewModel.rescanActiveWebViewForVideos() },
+                            onForceOpenVideoPlayer = { viewModel.forceOpenCurrentPageInVideoPlayer() },
                             onFindQueryChange = { query -> viewModel.updateFindQuery(query) },
                             onFindNext = { forward -> viewModel.findNextMatch(forward) },
                             onCloseFindInPage = { viewModel.closeFindInPage() },
@@ -481,6 +499,7 @@ fun SuperBrowserRoot(
                     MainDestination.SETTINGS -> {
                         SettingsScreen(
                             settings = settings,
+                            dnsTestStatus = dnsTestStatus,
                             onSelectTheme = { mode -> viewModel.setThemeMode(mode) },
                             onSelectLanguage = { lang -> viewModel.setLanguage(lang) },
                             onToggleAdBlocker = { enabled -> viewModel.setAdBlockerEnabled(enabled) },
@@ -494,6 +513,7 @@ fun SuperBrowserRoot(
                             onToggleCustomDns = { enabled -> viewModel.setCustomDnsEnabled(enabled) },
                             onSelectDnsPreset = { preset -> viewModel.setDnsPreset(preset) },
                             onSaveCustomDnsAddress = { address -> viewModel.setCustomDnsAddress(address) },
+                            onTestCustomDns = { viewModel.testCustomDns() },
                             onRemoveAllowlistedHost = { host -> viewModel.removeAllowlistedHost(host) },
                             onClearBrowsingData = { viewModel.clearBrowsingDataAndCache() },
                             onBack = { viewModel.navigateToDestination(MainDestination.BROWSER) },
@@ -530,6 +550,10 @@ fun SuperBrowserRoot(
                         knownSizeBytes = video.sizeBytes,
                     )
                 }
+            },
+            onForceOpenPagePlayer = {
+                viewModel.setShowVideosSheet(false)
+                viewModel.forceOpenCurrentPageInVideoPlayer()
             },
             onDismiss = { viewModel.setShowVideosSheet(false) },
         )

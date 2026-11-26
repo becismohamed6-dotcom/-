@@ -85,6 +85,9 @@ data class BrowserSettings(
     val customDnsEnabled: Boolean = false,
     val dnsPreset: DnsPreset = DnsPreset.CLOUDFLARE,
     val customDnsAddress: String = DnsPreset.CLOUDFLARE.address,
+    val playerPlaybackSpeed: Float = 1.0f,
+    val playerAspectRatioIndex: Int = 0,
+    val playerFullscreenPreferred: Boolean = true,
 )
 
 data class PendingPopupRequest(
@@ -98,6 +101,14 @@ enum class VideoSourceType {
     SNIFFED_NETWORK,
     DOM_ELEMENT,
 }
+
+data class VideoQualityVariant(
+    val label: String,
+    val url: String,
+    val resolutionHeight: Int = 0,
+    val bandwidthBps: Long = 0L,
+    val isAutoMaster: Boolean = false,
+)
 
 data class DetectedVideo(
     val id: String = UUID.randomUUID().toString(),
@@ -113,10 +124,16 @@ data class DetectedVideo(
     val videoHeight: Int = 0,
     val durationSec: Double = 0.0,
     val isActivelyPlaying: Boolean = false,
+    val isLive: Boolean = false,
+    val qualityLabel: String = "",
+    val qualityVariants: List<VideoQualityVariant> = emptyList(),
     val qualityScore: Int = 0,
     val pageUrl: String = "",
     val isDownloadable: Boolean = true,
     val isBlobStream: Boolean = false,
+    val requestReferer: String = "",
+    val requestOrigin: String = "",
+    val requestUserAgent: String = "",
 )
 
 data class BrowserTab(
@@ -131,6 +148,7 @@ data class BrowserTab(
     val isDesktopMode: Boolean = false,
     val isIncognito: Boolean = false,
     val isReaderMode: Boolean = false,
+    val isAudioMuted: Boolean = false,
     val isSecure: Boolean = true,
     val blockedCountOnPage: Int = 0,
     val detectedVideos: List<DetectedVideo> = emptyList(),
@@ -139,6 +157,15 @@ data class BrowserTab(
         const val HOME_URL = "about:home"
     }
 }
+
+data class DnsTestStatus(
+    val isTesting: Boolean = false,
+    val lastSuccess: Boolean? = null,
+    val providerSummary: String = "",
+    val resolvedIps: List<String> = emptyList(),
+    val latencyMs: Long = -1L,
+    val errorMessage: String? = null,
+)
 
 data class ReaderArticle(
     val title: String,
@@ -152,6 +179,13 @@ data class FindInPageState(
     val query: String = "",
     val activeMatch: Int = 0,
     val totalMatches: Int = 0,
+)
+
+data class VideoRescanState(
+    val isScanning: Boolean = false,
+    val lastScanCompletedAtMs: Long = 0L,
+    val lastScanVideoCount: Int = 0,
+    val lastScanActivePlayingCount: Int = 0,
 )
 
 enum class DownloadStatus {
@@ -176,6 +210,7 @@ data class DownloadItem(
     val localUriString: String? = null,
     val filePathDisplay: String = "",
     val referer: String? = null,
+    val originHeader: String? = null,
     val createdAtMs: Long = System.currentTimeMillis(),
     val errorMessage: String? = null,
 )

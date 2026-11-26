@@ -50,6 +50,7 @@ fun DetectedVideosSheet(
     isRestrictedSite: Boolean = false,
     onPlayInPlayer: (DetectedVideo) -> Unit,
     onDownloadVideo: (DetectedVideo) -> Unit,
+    onForceOpenPagePlayer: (() -> Unit)? = null,
     onDismiss: () -> Unit,
 ) {
     val safeVideos = videos.filterNot { AdBlockerEngine.isAdUrl(it.url) }
@@ -131,7 +132,7 @@ fun DetectedVideosSheet(
                     text = stringResource(R.string.no_videos_detected),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 20.dp),
+                    modifier = Modifier.padding(vertical = 14.dp),
                 )
             } else {
                 LazyColumn(
@@ -158,15 +159,41 @@ fun DetectedVideosSheet(
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(MaterialTheme.colorScheme.tertiary)
+                                            .background(
+                                                if (video.isLive) {
+                                                    MaterialTheme.colorScheme.error
+                                                } else {
+                                                    MaterialTheme.colorScheme.tertiary
+                                                },
+                                            )
                                             .padding(horizontal = 8.dp, vertical = 3.dp),
                                     ) {
                                         Text(
                                             text = video.formatLabel,
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onTertiary,
+                                            color = if (video.isLive) {
+                                                MaterialTheme.colorScheme.onError
+                                            } else {
+                                                MaterialTheme.colorScheme.onTertiary
+                                            },
                                         )
+                                    }
+                                    val concreteQualities = video.qualityVariants.count { !it.isAutoMaster }
+                                    if (concreteQualities > 1) {
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(MaterialTheme.colorScheme.primaryContainer)
+                                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                                        ) {
+                                            Text(
+                                                text = "$concreteQualities Q",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            )
+                                        }
                                     }
                                     if (canDownload) {
                                         val sizeLabel = when {
@@ -262,6 +289,24 @@ fun DetectedVideosSheet(
                             }
                         }
                     }
+                }
+            }
+
+            if (onForceOpenPagePlayer != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                FilledTonalButton(
+                    onClick = onForceOpenPagePlayer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("sheet_force_open_player_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(stringResource(R.string.force_open_video_player))
                 }
             }
         }

@@ -47,6 +47,9 @@ class SettingsRepository(private val context: Context) {
             customDnsEnabled = prefs.getBoolean(KEY_CUSTOM_DNS_ENABLED, false),
             dnsPreset = loadedDnsPreset,
             customDnsAddress = savedDnsAddress,
+            playerPlaybackSpeed = prefs.getFloat(KEY_PLAYER_SPEED, 1.0f).coerceIn(0.5f, 2.0f),
+            playerAspectRatioIndex = prefs.getInt(KEY_PLAYER_ASPECT_INDEX, 0).coerceIn(0, 2),
+            playerFullscreenPreferred = prefs.getBoolean(KEY_PLAYER_FULLSCREEN, true),
         )
     }
 
@@ -169,6 +172,23 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    fun setPlayerPlaybackSpeed(speed: Float) {
+        val clamped = speed.coerceIn(0.5f, 2.0f)
+        prefs.edit().putFloat(KEY_PLAYER_SPEED, clamped).apply()
+        _settings.update { it.copy(playerPlaybackSpeed = clamped) }
+    }
+
+    fun setPlayerAspectRatioIndex(index: Int) {
+        val clamped = index.coerceIn(0, 2)
+        prefs.edit().putInt(KEY_PLAYER_ASPECT_INDEX, clamped).apply()
+        _settings.update { it.copy(playerAspectRatioIndex = clamped) }
+    }
+
+    fun setPlayerFullscreenPreferred(fullscreen: Boolean) {
+        prefs.edit().putBoolean(KEY_PLAYER_FULLSCREEN, fullscreen).apply()
+        _settings.update { it.copy(playerFullscreenPreferred = fullscreen) }
+    }
+
     fun incrementTotalAdsBlocked() {
         val updated = _totalAdsBlocked.value + 1L
         _totalAdsBlocked.value = updated
@@ -198,5 +218,8 @@ class SettingsRepository(private val context: Context) {
         private const val KEY_CUSTOM_DNS_ENABLED = "custom_dns_enabled"
         private const val KEY_DNS_PRESET = "dns_preset"
         private const val KEY_CUSTOM_DNS_ADDRESS = "custom_dns_address"
+        private const val KEY_PLAYER_SPEED = "player_playback_speed"
+        private const val KEY_PLAYER_ASPECT_INDEX = "player_aspect_ratio_index"
+        private const val KEY_PLAYER_FULLSCREEN = "player_fullscreen_preferred"
     }
 }

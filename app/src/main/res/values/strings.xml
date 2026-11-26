@@ -241,4 +241,60 @@
     <string name="save">Save</string>
     <string name="reload_without_cache">Reload without cache</string>
     <string name="stream_only_no_download">Stream only (direct download unavailable)</string>
+
+    <!-- Page Audio Mute -->
+    <string name="menu_mute_audio">Mute Page Audio</string>
+    <string name="menu_unmute_audio">Unmute Page Audio</string>
+    <string name="page_audio_muted_msg">Page audio muted</string>
+    <string name="page_audio_unmuted_msg">Page audio unmuted</string>
+
+    <!-- Player Quality, Live & Recovery -->
+    <string name="player_quality">Quality</string>
+    <string name="player_quality_auto">Auto</string>
+    <string name="player_live_badge">LIVE</string>
+    <string name="player_retry">Retry</string>
+    <string name="player_open_web_fallback">Open in Fullscreen Web Player</string>
+
+    <!-- Custom DNS Testing & Validation -->
+    <string name="custom_dns_invalid_msg">Enter a valid DNS IP (e.g. 1.1.1.1) or DoH URL (https://...)</string>
+    <string name="custom_dns_test_btn">Test DNS</string>
+    <string name="custom_dns_testing">Testing DNS…</string>
+    <string name="custom_dns_status_ok">Active: %1$s (%2$d ms) → %3$s</string>
+    <string name="custom_dns_status_fail">Lookup failed: %1$s</string>
+    <string name="custom_dns_webview_note">Note: Custom DNS resolves downloads, file probing, HLS manifests, and player streams via DoH/DNS. Standard WebView page rendering follows Android system Private DNS.</string>
+
+    <!-- Site Trust & Shield -->
+    <string name="ad_shield_trust_https">Encrypted HTTPS connection</string>
+    <string name="ad_shield_trust_http">Unencrypted HTTP connection</string>
+    <string name="ad_shield_popup_status">Pop-up &amp; redirect protection active</string>
+
+    <!-- Player Quick Settings Overlay -->
+    <string name="player_quick_settings">Player Settings</string>
+    <string name="player_fullscreen_mode">Fullscreen</string>
+    <string name="player_fullscreen_on_hint">True immersive fullscreen active</string>
+    <string name="player_fullscreen_off_hint">Embedded theater view</string>
+    <string name="player_display_scaling">Display Scaling</string>
+
+    <!-- Compact Floating Video Indicator & Quick Menu -->
+    <string name="floating_video_indicator_cd">Video quick actions</string>
+    <string name="quick_action_download">Download</string>
+    <string name="quick_action_all_streams">All streams (%1$d)</string>
+    <string name="force_open_video_player">Open in Video Player</string>
+    <string name="force_open_video_player_desc">Launch player with current page media</string>
+
+    <!-- Top Video Status Indicator & Manual Re-Scan -->
+    <string name="top_video_status_cd">Video detector status</string>
+    <string name="video_status_popup_title">Video Detection Status</string>
+    <string name="video_status_active_playing">Active video playing now</string>
+    <string name="video_status_detected_count">Detected %1$d video stream(s)</string>
+    <string name="video_status_none_detected">No video detected on this page yet</string>
+    <string name="video_status_dom_elements">HTML5 video elements found: %1$d</string>
+    <string name="video_rescan_button">Re-Scan</string>
+    <string name="video_rescanning_label">Scanning…</string>
+
+    <!-- Player Stream Download Feedback -->
+    <string name="player_download_checking">Checking stream for download…</string>
+    <string name="player_download_protected_hls">This protected or header-restricted .m3u8 stream cannot be downloaded directly.</string>
+    <string name="player_download_live_unsupported">Live streams cannot be downloaded directly.</string>
+    <string name="player_download_restricted_platform">Direct download is not available for this protected platform or blob stream.</string>
 </resources>

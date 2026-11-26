@@ -241,4 +241,60 @@
     <string name="save">حفظ</string>
     <string name="reload_without_cache">إعادة التحميل بدون ذاكرة مؤقتة</string>
     <string name="stream_only_no_download">بث مباشر فقط (التحميل المباشر غير متاح)</string>
+
+    <!-- Page Audio Mute -->
+    <string name="menu_mute_audio">كتم صوت الصفحة</string>
+    <string name="menu_unmute_audio">إلغاء كتم صوت الصفحة</string>
+    <string name="page_audio_muted_msg">تم كتم صوت الصفحة</string>
+    <string name="page_audio_unmuted_msg">تم تفعيل صوت الصفحة</string>
+
+    <!-- Player Quality, Live & Recovery -->
+    <string name="player_quality">الجودة</string>
+    <string name="player_quality_auto">تلقائي</string>
+    <string name="player_live_badge">مباشر</string>
+    <string name="player_retry">إعادة المحاولة</string>
+    <string name="player_open_web_fallback">تشغيل في مشغل الويب بملء الشاشة</string>
+
+    <!-- Custom DNS Testing & Validation -->
+    <string name="custom_dns_invalid_msg">أدخل عنوان IP صالحاً (مثل 1.1.1.1) أو رابط DoH يبدأ بـ https://</string>
+    <string name="custom_dns_test_btn">اختبار DNS</string>
+    <string name="custom_dns_testing">جارٍ اختبار DNS…</string>
+    <string name="custom_dns_status_ok">نشط: %1$s (%2$d ms) ← %3$s</string>
+    <string name="custom_dns_status_fail">فشل الفحص: %1$s</string>
+    <string name="custom_dns_webview_note">ملاحظة: يعمل DNS المخصص عبر DoH على التحميلات وفحص الأحجام وقوائم HLS وتشغيل الفيديو، بينما يتبع عرض الصفحات داخل WebView إعدادات نظام أندرويد (Private DNS).</string>
+
+    <!-- Site Trust & Shield -->
+    <string name="ad_shield_trust_https">اتصال آمن ومشفر (HTTPS)</string>
+    <string name="ad_shield_trust_http">اتصال غير مشفر (HTTP)</string>
+    <string name="ad_shield_popup_status">حماية النوافذ المنبثقة والتحويلات مفعّلة</string>
+
+    <!-- Player Quick Settings Overlay -->
+    <string name="player_quick_settings">إعدادات المشغل</string>
+    <string name="player_fullscreen_mode">ملء الشاشة</string>
+    <string name="player_fullscreen_on_hint">عرض غامر بملء الشاشة</string>
+    <string name="player_fullscreen_off_hint">عرض مضمّن داخل النافذة</string>
+    <string name="player_display_scaling">مقياس العرض</string>
+
+    <!-- Compact Floating Video Indicator & Quick Menu -->
+    <string name="floating_video_indicator_cd">خيارات الفيديو السريعة</string>
+    <string name="quick_action_download">تنزيل</string>
+    <string name="quick_action_all_streams">كل التدفقات (%1$d)</string>
+    <string name="force_open_video_player">فتح في مشغل الفيديو</string>
+    <string name="force_open_video_player_desc">تشغيل وسائط الصفحة الحالية في المشغل</string>
+
+    <!-- Top Video Status Indicator & Manual Re-Scan -->
+    <string name="top_video_status_cd">حالة كاشف الفيديو</string>
+    <string name="video_status_popup_title">حالة اكتشاف الفيديو</string>
+    <string name="video_status_active_playing">يتم تشغيل فيديو حالياً</string>
+    <string name="video_status_detected_count">تم اكتشاف %1$d رابط/بث فيديو</string>
+    <string name="video_status_none_detected">لم يتم اكتشاف أي فيديو في الصفحة بعد</string>
+    <string name="video_status_dom_elements">عناصر فيديو HTML5 المكتشفة: %1$d</string>
+    <string name="video_rescan_button">إعادة فحص</string>
+    <string name="video_rescanning_label">جارٍ الفحص…</string>
+
+    <!-- Player Stream Download Feedback -->
+    <string name="player_download_checking">جارٍ فحص البث للتحميل…</string>
+    <string name="player_download_protected_hls">بث .m3u8 هذا محمي أو مقيد بالترويسات ولا يمكن تنزيله مباشرة.</string>
+    <string name="player_download_live_unsupported">لا يمكن تحميل البث المباشر.</string>
+    <string name="player_download_restricted_platform">التحميل المباشر غير متاح لهذه المنصة المحمية أو لبث Blob.</string>
 </resources>

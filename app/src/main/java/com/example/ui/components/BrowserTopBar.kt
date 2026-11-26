@@ -26,6 +26,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Article
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Cached
@@ -39,6 +41,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
@@ -106,7 +109,9 @@ fun BrowserTopBar(
     onToggleDesktopMode: () -> Unit,
     onFindInPage: () -> Unit,
     onToggleReaderMode: () -> Unit,
+    onToggleMuteAudio: () -> Unit,
     onReloadWithoutCache: () -> Unit,
+    onForceOpenVideoPlayer: () -> Unit,
     onNewIncognitoTab: () -> Unit,
     onOpenBookmarks: () -> Unit,
     onOpenHistory: () -> Unit,
@@ -523,6 +528,46 @@ fun BrowserTopBar(
 
                         if (!tab.isHomePage) {
                             DropdownMenuItem(
+                                text = {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.force_open_video_player),
+                                            modifier = Modifier.weight(1f, fill = false),
+                                        )
+                                        if (tab.detectedVideos.isNotEmpty()) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(10.dp))
+                                                    .background(MaterialTheme.colorScheme.primaryContainer)
+                                                    .padding(horizontal = 6.dp, vertical = 1.dp),
+                                            ) {
+                                                Text(
+                                                    text = tab.detectedVideos.size.toString(),
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                )
+                                            }
+                                        }
+                                    }
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.PlayCircle,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onForceOpenVideoPlayer()
+                                },
+                                modifier = Modifier.testTag("menu_force_open_player_item"),
+                            )
+
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.find_in_page)) },
                                 leadingIcon = {
                                     Icon(
@@ -571,6 +616,51 @@ fun BrowserTopBar(
                                     onToggleReaderMode()
                                 },
                                 modifier = Modifier.testTag("menu_reader_view_item"),
+                            )
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        stringResource(
+                                            if (tab.isAudioMuted) R.string.menu_unmute_audio else R.string.menu_mute_audio,
+                                        ),
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = if (tab.isAudioMuted) {
+                                            Icons.AutoMirrored.Rounded.VolumeUp
+                                        } else {
+                                            Icons.AutoMirrored.Rounded.VolumeOff
+                                        },
+                                        contentDescription = null,
+                                        tint = if (tab.isAudioMuted) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                    )
+                                },
+                                trailingIcon = {
+                                    Icon(
+                                        imageVector = if (tab.isAudioMuted) {
+                                            Icons.Rounded.CheckCircle
+                                        } else {
+                                            Icons.Rounded.RadioButtonUnchecked
+                                        },
+                                        contentDescription = null,
+                                        tint = if (tab.isAudioMuted) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                                onClick = {
+                                    menuExpanded = false
+                                    onToggleMuteAudio()
+                                },
+                                modifier = Modifier.testTag("menu_mute_audio_item"),
                             )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.reload_without_cache)) },
