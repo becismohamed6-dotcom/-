@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "SuperBrowser"
+rootProject.name = "DiskVault"
 
 include(":app")

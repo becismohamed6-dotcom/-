@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
     <external-path
-        name="external_downloads"
-        path="Download/" />
+        name="external_storage"
+        path="." />
+    <external-path
+        name="recovered_files"
+        path="RecoveredFiles/" />
     <external-files-path
         name="app_external_files"
         path="." />
+    <files-path
+        name="trash_vault"
+        path="trash_vault/" />
     <cache-path
-        name="cache"
+        name="carved_cache"
         path="." />
 </paths>

@@ -1,300 +1,130 @@
 <resources>
-    <string name="app_name">Super Browser</string>
-    <string name="app_tagline">Fast, Ad-Free Web Browsing &amp; Smart Video Downloads</string>
+    <string name="app_name">DiskVault</string>
+    <string name="app_tagline">Forensic No-Root File Recovery &amp; Binary Carving</string>
 
-    <!-- Navigation & Top Bar -->
-    <string name="nav_browser">Browser</string>
-    <string name="nav_tabs">Tabs</string>
-    <string name="nav_downloads">Downloads</string>
-    <string name="nav_settings">Settings</string>
-    <string name="nav_bookmarks">Bookmarks</string>
-    <string name="nav_history">History</string>
-    <string name="nav_back">Back</string>
-    <string name="nav_forward">Forward</string>
-    <string name="nav_home">Home</string>
-    <string name="menu_more_cd">More options</string>
-    <string name="desktop_mode_menu_label">Desktop Mode</string>
-    <string name="share_link">Share link</string>
-    <string name="add_bookmark">Add to bookmarks</string>
-    <string name="remove_bookmark">Remove bookmark</string>
-    <string name="bookmark_added_msg">Added to bookmarks</string>
-    <string name="bookmark_removed_msg">Removed from bookmarks</string>
+    <!-- Navigation & General -->
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_carver">Carve</string>
+    <string name="nav_trash_guard">Trash Guard</string>
+    <string name="nav_results">Results</string>
+    <string name="action_back">Back</string>
+    <string name="action_cancel">Cancel</string>
+    <string name="action_close">Close</string>
+    <string name="action_open">Open</string>
+    <string name="action_share">Share</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_restore">Restore</string>
 
-    <!-- Pop-up Confirmation -->
-    <string name="popup_confirm_title">Open Pop-up Page?</string>
-    <string name="popup_confirm_body">This page is trying to open a pop-up or external window at:\n%1$s</string>
-    <string name="popup_open_action">Open</string>
-    <string name="popup_cancel_action">Cancel</string>
+    <!-- Permission Onboarding -->
+    <string name="onboarding_title">Storage Access Required</string>
+    <string name="onboarding_subtitle">DiskVault inspects hidden directories, thumbnail caches, and shared storage to locate recoverable media and documents without root access.</string>
+    <string name="onboarding_why_all_files_title">All Files Access (Android 11+)</string>
+    <string name="onboarding_why_all_files_desc">Required to scan hidden folders (.thumbnails, .trash, app caches) and write restored files to /RecoveredFiles.</string>
+    <string name="onboarding_why_legacy_title">Media &amp; Storage Permissions</string>
+    <string name="onboarding_why_legacy_desc">Allows reading recoverable photos, videos, audio, and documents across shared storage.</string>
+    <string name="onboarding_why_privacy_title">100% On-Device &amp; Private</string>
+    <string name="onboarding_why_privacy_desc">All scanning, hashing, and binary carving run locally on your device. Zero cloud uploads.</string>
+    <string name="onboarding_grant_all_files">Grant All Files Access</string>
+    <string name="onboarding_grant_runtime">Grant Storage Permission</string>
+    <string name="onboarding_continue_limited">Continue with Limited SAF Mode</string>
+    <string name="onboarding_permission_granted">Full Storage Access Active</string>
+    <string name="onboarding_continue_dashboard">Enter DiskVault</string>
 
-    <string name="url_bar_hint">Search or enter web address</string>
-    <string name="refresh_page">Refresh</string>
-    <string name="stop_loading">Stop loading</string>
-    <string name="clear_url">Clear URL</string>
-    <string name="secure_connection">Secure HTTPS connection</string>
-    <string name="insecure_connection">Not secure (HTTP)</string>
-    <string name="home_page_label">Start Page</string>
-    <string name="desktop_mode_short">PC</string>
-    <string name="toggle_desktop_mode">Toggle Desktop Mode</string>
-    <string name="desktop_mode_on">Desktop Mode enabled</string>
-    <string name="desktop_mode_off">Mobile Mode enabled</string>
+    <!-- Dashboard -->
+    <string name="dashboard_storage_title">Device Storage</string>
+    <string name="dashboard_storage_summary">%1$s used of %2$s (%3$s free)</string>
+    <string name="dashboard_start_deep_scan">Start Deep Scan</string>
+    <string name="dashboard_quick_scans">Quick Category Scans</string>
+    <string name="dashboard_advanced_tools">Forensic Tools</string>
+    <string name="cat_photos">Photos</string>
+    <string name="cat_videos">Videos</string>
+    <string name="cat_audio">Audio</string>
+    <string name="cat_docs">Documents</string>
+    <string name="cat_deep_carve">Deep Carve Mode</string>
+    <string name="cat_recycle_bin">Recycle Bin</string>
+    <string name="cat_photos_desc">JPG, PNG, WEBP &amp; .thumbnails</string>
+    <string name="cat_videos_desc">MP4, MKV &amp; cached clips</string>
+    <string name="cat_audio_desc">MP3, WAV, M4A recordings</string>
+    <string name="cat_docs_desc">PDF, DOCX, ZIP archives</string>
+    <string name="cat_carve_desc">Carve .img / .dd / .bin streams</string>
+    <string name="cat_trash_desc">%1$d protected items in vault</string>
+    <string name="trash_guard_banner_active">Trash Guard Active</string>
+    <string name="trash_guard_banner_paused">Trash Guard Paused</string>
+    <string name="trash_guard_watching_count">Watching %1$d folder(s) for deletions</string>
 
-    <!-- Start Page -->
-    <string name="start_hero_title">Super Browser</string>
-    <string name="start_hero_subtitle">Browse faster without ads, stream smoothly, and capture videos in one tap.</string>
-    <string name="quick_access_title">Quick Access</string>
-    <string name="protection_summary_title">Privacy Shield Active</string>
-    <string name="ads_blocked_total">Ads &amp; Trackers Blocked</string>
-    <string name="videos_captured_total">Videos Detected</string>
-    <string name="adblock_status_active">Ad Blocker On</string>
-    <string name="adblock_status_paused">Ad Blocker Off</string>
+    <!-- Scanning Screen -->
+    <string name="scanning_title">Deep Storage Scan</string>
+    <string name="scanning_preparing">Initializing forensic scanner…</string>
+    <string name="scanning_hashing">Computing hashes &amp; validating headers…</string>
+    <string name="scanning_current_path">Inspecting: %1$s</string>
+    <string name="scanning_files_inspected">%1$d files inspected</string>
+    <string name="scanning_hidden_hits">%1$d hidden/cache hits</string>
+    <string name="scanning_stop">Cancel Scan</string>
 
-    <!-- Ad Blocker Shield -->
-    <string name="ad_shield_title">Ad Blocker Shield</string>
-    <string name="ad_shield_cd">Ad Blocker Status</string>
-    <string name="ads_blocked_on_page">Blocked on this page: %1$d</string>
-    <string name="global_adblock_label">Global Ad Blocker</string>
-    <string name="site_allowlist_label">Allow ads on %1$s</string>
-    <string name="site_allowlisted_badge">Allowlisted</string>
-    <string name="close">Close</string>
+    <!-- Results Screen -->
+    <string name="results_title">Scan Results (%1$d)</string>
+    <string name="results_filter_all">All</string>
+    <string name="results_filter_images">Images</string>
+    <string name="results_filter_videos">Videos</string>
+    <string name="results_filter_audio">Audio</string>
+    <string name="results_filter_docs">Docs</string>
+    <string name="results_sort_date">Date</string>
+    <string name="results_sort_size">Size</string>
+    <string name="results_sort_type">Type</string>
+    <string name="results_hide_duplicates">Hide Duplicates (%1$d)</string>
+    <string name="results_hide_corrupted">Hide Corrupted (%1$d)</string>
+    <string name="results_select_all">Select All</string>
+    <string name="results_clear_selection">Clear</string>
+    <string name="results_recover_selected">Recover (%1$d)</string>
+    <string name="results_empty_title">No Recoverable Files Found</string>
+    <string name="results_empty_body">Try running a Deep Scan, enabling All Files Access, or carving a raw disk image in Deep Carve Mode.</string>
+    <string name="badge_hidden">Hidden</string>
+    <string name="badge_cache">Cache</string>
+    <string name="badge_corrupted">Corrupted</string>
+    <string name="badge_duplicate">Duplicate (%1$dx)</string>
+    <string name="badge_carved">Carved</string>
+    <string name="badge_verified">Verified</string>
 
-    <!-- Tabs Screen -->
-    <string name="tabs_title">Open Tabs (%1$d)</string>
-    <string name="new_tab">New Tab</string>
-    <string name="new_incognito_tab">New Incognito</string>
-    <string name="incognito_badge">Incognito</string>
-    <string name="incognito_banner_title">Incognito Mode Active</string>
-    <string name="incognito_banner_desc">Cache, cookies for new hosts, and form data from this tab are cleared when you close it.</string>
-    <string name="close_all_tabs">Close All</string>
-    <string name="close_tab_cd">Close tab</string>
-    <string name="desktop_badge">Desktop</string>
-    <string name="active_tab_badge">Active</string>
+    <!-- Preview Dialog -->
+    <string name="preview_title">File Inspection</string>
+    <string name="preview_path">Source Path</string>
+    <string name="preview_size">File Size</string>
+    <string name="preview_hash">SHA-256 Digest</string>
+    <string name="preview_integrity">Header/Footer Check</string>
+    <string name="preview_integrity_ok">Valid signature &amp; structure</string>
+    <string name="preview_integrity_corrupt">Damaged or truncated header/footer</string>
+    <string name="preview_recover_one">Recover This File</string>
+    <string name="preview_play_audio">Play Audio Sample</string>
+    <string name="preview_stop_audio">Stop Audio</string>
 
-    <!-- Smart Video Sniffer & Player -->
-    <string name="video_sniffer_fab_cd">Detected videos (%1$d)</string>
-    <string name="detected_videos_title">Detected Videos</string>
-    <string name="detected_videos_subtitle">Streams &amp; media found on this page</string>
-    <string name="play_in_browser_player">Play in Player</string>
-    <string name="download_video">Download</string>
-    <string name="no_videos_detected">No videos detected on this page yet.</string>
-    <string name="video_playing_banner">Video stream ready</string>
-    <string name="open_player_action">Open Player</string>
-    <string name="floating_player_label">Player</string>
+    <!-- Recovery Result -->
+    <string name="recovery_success_msg">Recovered %1$d file(s) to %2$s</string>
+    <string name="recovery_partial_msg">Recovered %1$d file(s), %2$d failed</string>
 
-    <string name="player_title">Super Video Player</string>
-    <string name="player_play">Play</string>
-    <string name="player_pause">Pause</string>
-    <string name="player_rewind_10">Rewind 10s</string>
-    <string name="player_forward_10">Forward 10s</string>
-    <string name="player_speed">Speed</string>
-    <string name="player_fullscreen">Toggle Fullscreen</string>
-    <string name="player_mute">Mute / Unmute</string>
-    <string name="player_download_btn">Download Video</string>
-    <string name="player_buffering">Loading stream…</string>
-    <string name="player_error">Could not play this video stream. Try downloading instead.</string>
-    <string name="player_rotate_screen">Rotate Screen</string>
-    <string name="player_lock_touch">Lock Touch</string>
-    <string name="player_unlock_touch">Tap to unlock controls</string>
-    <string name="player_touch_locked_msg">Touch controls locked</string>
-    <string name="player_pip">Picture-in-Picture</string>
-    <string name="player_snapshot">Snapshot</string>
-    <string name="player_snapshot_saved">Snapshot saved to Pictures</string>
-    <string name="player_snapshot_failed">Unable to capture video frame</string>
-    <string name="player_brightness_label">Brightness</string>
-    <string name="player_volume_label">Volume</string>
-    <string name="player_speed_2x_boost">2x Speed</string>
-    <string name="player_loop">Loop Video</string>
-    <string name="player_loop_on_msg">Loop repeat enabled</string>
-    <string name="player_loop_off_msg">Loop repeat disabled</string>
-    <string name="watch_in_browser_player">Watch in Browser Player</string>
-    <string name="exit_fullscreen">Exit Fullscreen</string>
+    <!-- Deep Carve Mode -->
+    <string name="carver_title">Binary File Carving Engine</string>
+    <string name="carver_subtitle">Stream raw storage dumps (.img, .dd, .bin) or SD card files via SAF using chunked 64 KB magic-byte signature scanning.</string>
+    <string name="carver_pick_image">Select Disk Image (.img / .dd / .bin)</string>
+    <string name="carver_create_sample">Generate Test Forensic Image</string>
+    <string name="carver_signatures_label">Target File Signatures</string>
+    <string name="carver_start">Start Binary Carving</string>
+    <string name="carver_stop">Stop Carving</string>
+    <string name="carver_bytes_scanned">%1$s / %2$s scanned</string>
+    <string name="carver_carved_count">%1$d file(s) carved</string>
+    <string name="carver_empty_title">No Carved Files Yet</string>
+    <string name="carver_empty_body">Pick a raw .img/.dd/.bin file via SAF or generate a local forensic sample image to test live magic-byte extraction.</string>
+    <string name="carver_recover_all">Recover Carved Files</string>
 
-    <!-- Downloads Screen -->
-    <string name="downloads_title">Downloads</string>
-    <string name="download_folder_label">Save Location</string>
-    <string name="change_folder">Change</string>
-    <string name="downloads_empty_title">No Downloads Yet</string>
-    <string name="downloads_empty_body">Downloaded files and captured videos will appear here for quick access and sharing.</string>
-    <string name="status_queued">Queued…</string>
-    <string name="status_downloading">Downloading…</string>
-    <string name="status_paused">Paused</string>
-    <string name="status_completed">Completed</string>
-    <string name="status_failed">Failed</string>
-    <string name="open_file">Open</string>
-    <string name="share_file">Share</string>
-    <string name="pause_download">Pause</string>
-    <string name="resume_download">Resume</string>
-    <string name="retry_download">Retry</string>
-    <string name="delete_download">Delete</string>
-    <string name="download_started_msg">Downloading %1$s…</string>
-    <string name="download_completed_msg">Downloaded: %1$s</string>
-    <string name="download_failed_msg">Download failed: %1$s</string>
-    <string name="download_confirm_title">Download File?</string>
-    <string name="download_confirm_size_label">File size: %1$s</string>
-    <string name="download_confirm_folder_label">Save to: %1$s</string>
-    <string name="download_size_checking">Checking size…</string>
-    <string name="download_size_unknown">Unknown size</string>
-    <string name="download_eta_remaining">%1$s remaining</string>
-    <string name="download_notif_channel_progress">Active Downloads</string>
-    <string name="download_notif_channel_done">Completed Downloads</string>
-    <string name="download_notif_started">Download started</string>
-    <string name="download_notif_paused">Download paused</string>
-    <string name="download_notif_completed">Download complete</string>
-    <string name="download_notif_failed">Download failed</string>
-    <string name="download_invalid_url">Cannot download this link format.</string>
-    <string name="no_app_to_open">No installed app can open this file type.</string>
-    <string name="storage_permission_title">Storage Permission Needed</string>
-    <string name="storage_permission_body">Grant storage permission to save downloaded files to your Downloads folder.</string>
-    <string name="grant_permission">Allow</string>
-    <string name="cancel">Cancel</string>
-
-    <!-- Settings Screen -->
-    <string name="settings_title">Browser Settings</string>
-    <string name="section_appearance">Appearance &amp; Language</string>
-    <string name="theme_setting_title">App Theme</string>
-    <string name="theme_system">System Default</string>
-    <string name="theme_light">Light Mode</string>
-    <string name="theme_dark">Dark Mode</string>
-    <string name="language_setting_title">App Language</string>
-    <string name="language_arabic">العربية</string>
-    <string name="language_english">English</string>
-
-    <string name="section_privacy">Ad Blocker &amp; Privacy</string>
-    <string name="enable_ad_blocker">Enable Ad Blocker</string>
-    <string name="enable_ad_blocker_desc">Block ad networks, trackers, and overlays</string>
-    <string name="block_popups">Block Pop-ups</string>
-    <string name="block_popups_desc">Prevent websites from opening unwanted pop-up windows</string>
-    <string name="ask_before_popups">Ask Before Opening Pop-ups</string>
-    <string name="ask_before_popups_desc">Show a confirmation prompt before opening pop-up windows or redirects</string>
-    <string name="search_engine_title">Search Engine</string>
-    <string name="allowlisted_sites_title">Allowlisted Sites</string>
-    <string name="allowlisted_sites_count">%1$d site(s) exempted from Ad Blocker</string>
-    <string name="allowlisted_sites_empty">No allowlisted sites yet. You can exempt a site from the Ad Shield icon in the top bar.</string>
-    <string name="remove_site">Remove</string>
-
-    <string name="section_media_downloads">Video &amp; Downloads</string>
-    <string name="enable_video_downloader">Enable Video Downloader</string>
-    <string name="enable_video_downloader_desc">Detect downloadable video streams while browsing</string>
-    <string name="default_desktop_mode">Default to Desktop Mode</string>
-    <string name="default_desktop_mode_desc">Request desktop websites for new tabs by default</string>
-    <string name="download_path_title">Download Path</string>
-    <string name="choose_custom_folder">Choose Custom Folder…</string>
-    <string name="preset_downloads">Downloads / SuperBrowser</string>
-    <string name="preset_movies">Movies / SuperBrowser</string>
-    <string name="preset_documents">Documents / SuperBrowser</string>
-    <string name="custom_folder_label">Custom: %1$s</string>
-
-    <string name="section_data">Storage &amp; Cache</string>
-    <string name="clear_browsing_data">Clear Browsing Data &amp; Cache</string>
-    <string name="clear_browsing_data_desc">Clear cookies, WebView cache, form data, and site storage</string>
-    <string name="clear_data_confirm_title">Clear Browsing Data?</string>
-    <string name="clear_data_confirm_body">This will clear cached pages, cookies, and web storage across all sites. Your downloaded files and settings will remain intact.</string>
-    <string name="clear_confirm_button">Clear Now</string>
-    <string name="data_cleared_msg">Browsing data and cache cleared</string>
-
-    <!-- Bookmarks & History -->
-    <string name="bookmarks_title">Bookmarks</string>
-    <string name="bookmarks_empty_title">No Bookmarks Yet</string>
-    <string name="bookmarks_empty_body">Tap the star icon in the browser menu to save your favorite websites here.</string>
-    <string name="history_title">Browsing History</string>
-    <string name="clear_history">Clear History</string>
-    <string name="history_cleared_msg">Browsing history cleared</string>
-    <string name="history_empty_title">No History Yet</string>
-    <string name="history_empty_body">Websites you visit in standard tabs will appear here.</string>
-
-    <!-- Find in Page -->
-    <string name="find_in_page">Find in page</string>
-    <string name="find_in_page_hint">Search text on this page…</string>
-    <string name="find_prev_cd">Previous match</string>
-    <string name="find_next_cd">Next match</string>
-    <string name="find_match_count">%1$d/%2$d</string>
-
-    <!-- Reader View -->
-    <string name="reader_view">Reader View</string>
-    <string name="reader_view_exit">Exit Reader</string>
-    <string name="reader_view_badge">Reader Mode</string>
-    <string name="reader_view_unavailable">No readable article content found on this page.</string>
-    <string name="reader_font_decrease">Decrease text size</string>
-    <string name="reader_font_increase">Increase text size</string>
-
-    <!-- Speed Dial / Bookmarks Shortcuts -->
-    <string name="bookmark_shortcuts_title">Favorite Shortcuts</string>
-
-    <!-- Downloads Live Speed & Play Video -->
-    <string name="download_play_in_player">Play</string>
-    <string name="restricted_site_video_notice">Protected streaming platforms (such as YouTube) encrypt or segment streams and restrict direct downloads. Standard MP4 and HLS video sites are supported.</string>
-
-    <!-- Player Resume & Aspect Ratio -->
-    <string name="player_aspect_ratio">Aspect Ratio</string>
-    <string name="player_aspect_fit">Fit</string>
-    <string name="player_aspect_fill">Fill</string>
-    <string name="player_aspect_zoom">Zoom</string>
-    <string name="player_resumed_from">Resumed from %1$s</string>
-    <string name="player_start_over">Start over</string>
-
-    <!-- Custom DNS -->
-    <string name="custom_dns_title">Custom DNS</string>
-    <string name="custom_dns_desc">Use a custom DNS resolver for browser downloads and privacy lookups</string>
-    <string name="custom_dns_address_label">DNS Server / DoH Address</string>
-    <string name="custom_dns_address_hint">e.g. 1.1.1.1 or https://dns.google/dns-query</string>
-    <string name="custom_dns_preset_custom">Custom</string>
-    <string name="custom_dns_saved_msg">Custom DNS updated</string>
-    <string name="save">Save</string>
-    <string name="reload_without_cache">Reload without cache</string>
-    <string name="stream_only_no_download">Stream only (direct download unavailable)</string>
-
-    <!-- Page Audio Mute -->
-    <string name="menu_mute_audio">Mute Page Audio</string>
-    <string name="menu_unmute_audio">Unmute Page Audio</string>
-    <string name="page_audio_muted_msg">Page audio muted</string>
-    <string name="page_audio_unmuted_msg">Page audio unmuted</string>
-
-    <!-- Player Quality, Live & Recovery -->
-    <string name="player_quality">Quality</string>
-    <string name="player_quality_auto">Auto</string>
-    <string name="player_live_badge">LIVE</string>
-    <string name="player_retry">Retry</string>
-    <string name="player_open_web_fallback">Open in Fullscreen Web Player</string>
-
-    <!-- Custom DNS Testing & Validation -->
-    <string name="custom_dns_invalid_msg">Enter a valid DNS IP (e.g. 1.1.1.1) or DoH URL (https://...)</string>
-    <string name="custom_dns_test_btn">Test DNS</string>
-    <string name="custom_dns_testing">Testing DNS…</string>
-    <string name="custom_dns_status_ok">Active: %1$s (%2$d ms) → %3$s</string>
-    <string name="custom_dns_status_fail">Lookup failed: %1$s</string>
-    <string name="custom_dns_webview_note">Note: Custom DNS resolves downloads, file probing, HLS manifests, and player streams via DoH/DNS. Standard WebView page rendering follows Android system Private DNS.</string>
-
-    <!-- Site Trust & Shield -->
-    <string name="ad_shield_trust_https">Encrypted HTTPS connection</string>
-    <string name="ad_shield_trust_http">Unencrypted HTTP connection</string>
-    <string name="ad_shield_popup_status">Pop-up &amp; redirect protection active</string>
-
-    <!-- Player Quick Settings Overlay -->
-    <string name="player_quick_settings">Player Settings</string>
-    <string name="player_fullscreen_mode">Fullscreen</string>
-    <string name="player_fullscreen_on_hint">True immersive fullscreen active</string>
-    <string name="player_fullscreen_off_hint">Embedded theater view</string>
-    <string name="player_display_scaling">Display Scaling</string>
-
-    <!-- Compact Floating Video Indicator & Quick Menu -->
-    <string name="floating_video_indicator_cd">Video quick actions</string>
-    <string name="quick_action_download">Download</string>
-    <string name="quick_action_all_streams">All streams (%1$d)</string>
-    <string name="force_open_video_player">Open in Video Player</string>
-    <string name="force_open_video_player_desc">Launch player with current page media</string>
-
-    <!-- Top Video Status Indicator & Manual Re-Scan -->
-    <string name="top_video_status_cd">Video detector status</string>
-    <string name="video_status_popup_title">Video Detection Status</string>
-    <string name="video_status_active_playing">Active video playing now</string>
-    <string name="video_status_detected_count">Detected %1$d video stream(s)</string>
-    <string name="video_status_none_detected">No video detected on this page yet</string>
-    <string name="video_status_dom_elements">HTML5 video elements found: %1$d</string>
-    <string name="video_rescan_button">Re-Scan</string>
-    <string name="video_rescanning_label">Scanning…</string>
-
-    <!-- Player Stream Download Feedback -->
-    <string name="player_download_checking">Checking stream for download…</string>
-    <string name="player_download_protected_hls">This protected or header-restricted .m3u8 stream cannot be downloaded directly.</string>
-    <string name="player_download_live_unsupported">Live streams cannot be downloaded directly.</string>
-    <string name="player_download_restricted_platform">Direct download is not available for this protected platform or blob stream.</string>
+    <!-- Smart Recycle Bin / Trash Guard -->
+    <string name="trash_title">Smart Recycle Bin</string>
+    <string name="trash_subtitle">Protects selected folders using live FileObserver + periodic WorkManager snapshots, backing up files into a private vault before permanent loss.</string>
+    <string name="trash_toggle_label">Background Trash Guard</string>
+    <string name="trash_watched_folders">Protected Folders</string>
+    <string name="trash_add_folder">Add Folder</string>
+    <string name="trash_sync_now">Sync Snapshot Now</string>
+    <string name="trash_vault_items">Vaulted Deleted Files (%1$d)</string>
+    <string name="trash_empty_title">Vault Is Clean</string>
+    <string name="trash_empty_body">When files are deleted from your protected folders (such as DCIM/Camera or Download), DiskVault captures their backed-up copy here.</string>
+    <string name="trash_restore_success">Restored %1$s to %2$s</string>
+    <string name="trash_purged_msg">Removed %1$s from vault</string>
 </resources>

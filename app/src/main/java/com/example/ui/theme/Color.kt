@@ -2,56 +2,63 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Electric Cobalt-Cyan Primary Tokens
-val CobaltPrimaryLight = Color(0xFF1D4ED8)
-val OnCobaltPrimaryLight = Color(0xFFFFFFFF)
-val CobaltContainerLight = Color(0xFFDBEAFE)
-val OnCobaltContainerLight = Color(0xFF1E3A8A)
+// Forensic Teal / Electric Cyan & Deep Slate Palette
+val CyanPrimaryLight = Color(0xFF006874)
+val OnCyanPrimaryLight = Color(0xFFFFFFFF)
+val CyanContainerLight = Color(0xFF9EF0FD)
+val OnCyanContainerLight = Color(0xFF001F24)
 
-val CyanPrimaryDark = Color(0xFF38BDF8)
-val OnCyanPrimaryDark = Color(0xFF082F49)
-val CyanContainerDark = Color(0xFF0C4A6E)
-val OnCyanContainerDark = Color(0xFFE0F2FE)
+val EmeraldSecondaryLight = Color(0xFF0D7A5F)
+val OnEmeraldSecondaryLight = Color(0xFFFFFFFF)
+val EmeraldContainerLight = Color(0xFFA7F3D9)
+val OnEmeraldContainerLight = Color(0xFF002117)
 
-// Privacy Shield Emerald Secondary Tokens
-val ShieldEmeraldLight = Color(0xFF059669)
-val OnShieldEmeraldLight = Color(0xFFFFFFFF)
-val ShieldContainerLight = Color(0xFFD1FAE5)
-val OnShieldContainerLight = Color(0xFF064E3B)
+val AmberTertiaryLight = Color(0xFFB45309)
+val OnAmberTertiaryLight = Color(0xFFFFFFFF)
+val AmberContainerLight = Color(0xFFFFE0B2)
+val OnAmberContainerLight = Color(0xFF331400)
 
-val ShieldEmeraldDark = Color(0xFF34D399)
-val OnShieldEmeraldDark = Color(0xFF022C22)
-val ShieldContainerDark = Color(0xFF065F46)
-val OnShieldContainerDark = Color(0xFFD1FAE5)
+val ErrorLight = Color(0xFFBA1A1A)
+val ErrorContainerLight = Color(0xFFFFDAD6)
+val OnErrorContainerLight = Color(0xFF410002)
 
-// Smart Video Sniffer Violet Tertiary Tokens
-val VideoVioletLight = Color(0xFF7C3AED)
-val OnVideoVioletLight = Color(0xFFFFFFFF)
-val VideoContainerLight = Color(0xFFEDE9FE)
-val OnVideoContainerLight = Color(0xFF4C1D95)
+val BackgroundLight = Color(0xFFF3F8FA)
+val SurfaceLight = Color(0xFFFFFFFF)
+val SurfaceVariantLight = Color(0xFFDBE4E7)
+val OnSurfaceLight = Color(0xFF0F1D22)
+val OnSurfaceVariantLight = Color(0xFF414E53)
+val OutlineLight = Color(0xFF707D82)
 
-val VideoVioletDark = Color(0xFFA78BFA)
-val OnVideoVioletDark = Color(0xFF2E1065)
-val VideoContainerDark = Color(0xFF4C1D95)
-val OnVideoContainerDark = Color(0xFFEDE9FE)
+// Dark Theme Tokens
+val CyanPrimaryDark = Color(0xFF4FD8EB)
+val OnCyanPrimaryDark = Color(0xFF00363D)
+val CyanContainerDark = Color(0xFF004F58)
+val OnCyanContainerDark = Color(0xFF9EF0FD)
 
-// Surfaces & Backgrounds (Crisp Alabaster vs Deep Obsidian)
-val LightBackground = Color(0xFFF5F7FB)
-val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFE8EEF7)
-val LightOnSurface = Color(0xFF0F172A)
-val LightOnSurfaceVariant = Color(0xFF475569)
-val LightOutline = Color(0xFFCBD5E1)
+val EmeraldSecondaryDark = Color(0xFF5CE0B8)
+val OnEmeraldSecondaryDark = Color(0xFF00382A)
+val EmeraldContainerDark = Color(0xFF00513E)
+val OnEmeraldContainerDark = Color(0xFFA7F3D9)
 
-val DarkBackground = Color(0xFF080D1A)
-val DarkSurface = Color(0xFF0F172A)
-val DarkSurfaceVariant = Color(0xFF1E293B)
-val DarkOnSurface = Color(0xFFF8FAFC)
-val DarkOnSurfaceVariant = Color(0xFF94A3B8)
-val DarkOutline = Color(0xFF334155)
+val AmberTertiaryDark = Color(0xFFFFB74D)
+val OnAmberTertiaryDark = Color(0xFF472500)
+val AmberContainerDark = Color(0xFF663800)
+val OnAmberContainerDark = Color(0xFFFFE0B2)
 
-// Warning / Insecure / Allowlisted Accent
-val AmberWarningLight = Color(0xFFD97706)
-val AmberWarningDark = Color(0xFFFBBF24)
-val ErrorRedLight = Color(0xFFDC2626)
-val ErrorRedDark = Color(0xFFF87171)
+val ErrorDark = Color(0xFFFFB4AB)
+val ErrorContainerDark = Color(0xFF93000A)
+val OnErrorContainerDark = Color(0xFFFFDAD6)
+
+val BackgroundDark = Color(0xFF091318)
+val SurfaceDark = Color(0xFF0F1C22)
+val SurfaceContainerDark = Color(0xFF15252D)
+val SurfaceVariantDark = Color(0xFF22353E)
+val OnSurfaceDark = Color(0xFFE3EEF2)
+val OnSurfaceVariantDark = Color(0xFFA8BAC0)
+val OutlineDark = Color(0xFF51666F)
+
+// Semantic Status Colors
+val VerifiedGreen = Color(0xFF10B981)
+val WarningAmber = Color(0xFFF59E0B)
+val CorruptedRed = Color(0xFFEF4444)
+val HiddenPurple = Color(0xFF8B5CF6)

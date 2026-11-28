@@ -1,6 +1,6 @@
 {
-  "name": "Super Browser",
-  "description": "Fast, privacy-first native Android browser with multi-tab browsing, built-in ad blocker, smart video sniffer, custom Media3 video player, and configurable downloads.",
+  "name": "DiskVault",
+  "description": "No-root Android file recovery, binary signature file carving engine, smart recycle bin guard, and duplicate/corruption analyzer.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
