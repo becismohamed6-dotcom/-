@@ -1,7 +1,7 @@
 package com.example
 
 import com.example.engine.FileSignature
-import com.example.model.RecoveryCategory
+import com.example.model.SizeThresholdMode
 import com.example.util.FormatUtils
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,67 +14,85 @@ import java.io.File
 class ExampleUnitTest {
 
     @Test
-    fun `file signatures match magic bytes accurately`() {
-        val jpegHeader = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte())
-        assertTrue(FileSignature.JPEG.matchesHeaderAt(jpegHeader, 0, jpegHeader.size))
-        assertFalse(FileSignature.PNG.matchesHeaderAt(jpegHeader, 0, jpegHeader.size))
-
-        val pngHeader = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
-        assertTrue(FileSignature.PNG.matchesHeaderAt(pngHeader, 0, pngHeader.size))
-
-        val pdfHeader = "%PDF-1.7".toByteArray(Charsets.US_ASCII)
-        assertTrue(FileSignature.PDF.matchesHeaderAt(pdfHeader, 0, pdfHeader.size))
-
-        val zipHeader = byteArrayOf(0x50, 0x4B, 0x03, 0x04, 0x14, 0x00)
-        assertTrue(FileSignature.ZIP_DOCX.matchesHeaderAt(zipHeader, 0, zipHeader.size))
-    }
-
-    @Test
-    fun `riff parser extracts exact wav and webp payload sizes`() {
-        val wavHeader = byteArrayOf(
-            'R'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), 'F'.code.toByte(),
-            0x24, 0x03, 0x00, 0x00, // 804 + 8 = 812 bytes
-            'W'.code.toByte(), 'A'.code.toByte(), 'V'.code.toByte(), 'E'.code.toByte(),
+    fun `video signatures match mp4 mov 3gp mkv webm avi and flv magic bytes`() {
+        val mp4Header = byteArrayOf(
+            0x00, 0x00, 0x00, 0x18,
+            'f'.code.toByte(), 't'.code.toByte(), 'y'.code.toByte(), 'p'.code.toByte(),
+            'm'.code.toByte(), 'p'.code.toByte(), '4'.code.toByte(), '2'.code.toByte(),
         )
-        assertTrue(FileSignature.WAV.matchesHeaderAt(wavHeader, 0, wavHeader.size))
-        assertEquals(812L, FileSignature.WAV.parseRiffDeclaredTotalSize(wavHeader))
+        assertTrue(FileSignature.MP4_MOV_3GP.matchesHeaderAt(mp4Header, 0, mp4Header.size))
+        assertEquals("mp4", FileSignature.MP4_MOV_3GP.resolveExtensionFromHeader(mp4Header))
+
+        val movHeader = mp4Header.copyOf().apply {
+            this[8] = 'q'.code.toByte()
+            this[9] = 't'.code.toByte()
+        }
+        assertEquals("mov", FileSignature.MP4_MOV_3GP.resolveExtensionFromHeader(movHeader))
+
+        val mkvHeader = byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte(), 0x9F.toByte(), 0x42, 0x86.toByte(), 0x81.toByte())
+        assertTrue(FileSignature.MKV_WEBM.matchesHeaderAt(mkvHeader, 0, mkvHeader.size))
+        assertEquals("mkv", FileSignature.MKV_WEBM.resolveExtensionFromHeader(mkvHeader))
+
+        val webmHeader = mkvHeader + "webm".toByteArray(Charsets.US_ASCII)
+        assertEquals("webm", FileSignature.MKV_WEBM.resolveExtensionFromHeader(webmHeader))
+
+        val flvHeader = byteArrayOf(0x46, 0x4C, 0x56, 0x01, 0x05)
+        assertTrue(FileSignature.FLV.matchesHeaderAt(flvHeader, 0, flvHeader.size))
     }
 
     @Test
-    fun `file structure validator detects valid vs corrupted files`() {
-        val tempDir = java.nio.file.Files.createTempDirectory("diskvault_test").toFile()
-        try {
-            val validJpg = File(tempDir, "valid.jpg")
-            val jpgBytes = ByteArray(600) { 0x11 }
-            jpgBytes[0] = 0xFF.toByte()
-            jpgBytes[1] = 0xD8.toByte()
-            jpgBytes[2] = 0xFF.toByte()
-            jpgBytes[jpgBytes.size - 2] = 0xFF.toByte()
-            jpgBytes[jpgBytes.size - 1] = 0xD9.toByte()
-            validJpg.writeBytes(jpgBytes)
-            assertTrue(FileSignature.validateFileStructure(validJpg, "jpg"))
+    fun `avi riff parser calculates exact payload length and validates header`() {
+        val aviHeader = byteArrayOf(
+            'R'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), 'F'.code.toByte(),
+            0x00, 0x00, 0x12, 0x00, // 0x00120000 + 8 = 1,179,656 bytes (> 1 MB)
+            'A'.code.toByte(), 'V'.code.toByte(), 'I'.code.toByte(), ' '.code.toByte(),
+        )
+        assertTrue(FileSignature.AVI.matchesHeaderAt(aviHeader, 0, aviHeader.size))
+        val total = FileSignature.AVI.parseAviRiffTotalSize(aviHeader)
+        assertEquals(0x00120000L + 8L, total)
+        assertTrue((total ?: 0L) > SizeThresholdMode.BINARY_MIB.minBytes)
+    }
 
-            val truncatedJpg = File(tempDir, "corrupt.jpg")
-            val badBytes = jpgBytes.copyOf()
-            badBytes[badBytes.size - 1] = 0x00
-            truncatedJpg.writeBytes(badBytes)
-            assertFalse(FileSignature.validateFileStructure(truncatedJpg, "jpg"))
+    @Test
+    fun `supported video extensions and header validator work accurately`() {
+        assertTrue(FileSignature.isSupportedVideoExtension("mp4"))
+        assertTrue(FileSignature.isSupportedVideoExtension("MKV"))
+        assertTrue(FileSignature.isSupportedVideoExtension("3gp"))
+        assertTrue(FileSignature.isSupportedVideoExtension("avi"))
+        assertTrue(FileSignature.isSupportedVideoExtension("mov"))
+        assertTrue(FileSignature.isSupportedVideoExtension("webm"))
+        assertTrue(FileSignature.isSupportedVideoExtension("flv"))
+        assertFalse(FileSignature.isSupportedVideoExtension("jpg"))
+        assertNull(FileSignature.fromExtension("jpg"))
+        assertNotNull(FileSignature.fromExtension("mkv"))
+
+        val tempDir = java.nio.file.Files.createTempDirectory("video_recovery_test").toFile()
+        try {
+            val validMp4 = File(tempDir, "clip.mp4")
+            val bytes = ByteArray(128)
+            bytes[3] = 0x18
+            bytes[4] = 'f'.code.toByte()
+            bytes[5] = 't'.code.toByte()
+            bytes[6] = 'y'.code.toByte()
+            bytes[7] = 'p'.code.toByte()
+            validMp4.writeBytes(bytes)
+            assertTrue(FileSignature.validateVideoHeader(validMp4, "mp4"))
+
+            val corruptMp4 = File(tempDir, "broken.mp4")
+            corruptMp4.writeBytes(ByteArray(128) { 0x00 })
+            assertFalse(FileSignature.validateVideoHeader(corruptMp4, "mp4"))
         } finally {
             tempDir.deleteRecursively()
         }
     }
 
     @Test
-    fun `category classification and formatters return expected results`() {
-        assertEquals(RecoveryCategory.IMAGES, FileSignature.categoryForExtension("webp"))
-        assertEquals(RecoveryCategory.VIDEOS, FileSignature.categoryForExtension("mkv"))
-        assertEquals(RecoveryCategory.AUDIO, FileSignature.categoryForExtension("m4a"))
-        assertEquals(RecoveryCategory.DOCUMENTS, FileSignature.categoryForExtension("docx"))
-        assertNull(FileSignature.categoryForExtension("unknown"))
-
-        assertEquals("0 B", FormatUtils.formatBytes(0L))
-        assertEquals("1.0 KB", FormatUtils.formatBytes(1024L))
-        assertEquals("0x00001000", FormatUtils.formatHexOffset(4096L))
-        assertNotNull(FileSignature.fromExtension("png"))
+    fun `strict 1MB threshold and formatters return expected values`() {
+        assertEquals(1024L * 1024L, SizeThresholdMode.BINARY_MIB.minBytes)
+        assertEquals(1_000_000L, SizeThresholdMode.DECIMAL_MB.minBytes)
+        assertEquals("1.00 MB", FormatUtils.formatMegabytes(1024L * 1024L))
+        assertEquals("02:05", FormatUtils.formatDuration(125_000L))
+        assertEquals("1:01:05", FormatUtils.formatDuration(3_665_000L))
+        assertEquals("--:--", FormatUtils.formatDuration(0L))
     }
 }

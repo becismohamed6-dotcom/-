@@ -10,8 +10,7 @@ import android.os.Environment
 import android.os.StatFs
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
-import com.example.model.RecoverableFile
-import com.example.model.RecoveryCategory
+import com.example.model.RecoverableVideo
 import com.example.model.StorageStats
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -23,45 +22,43 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import kotlin.coroutines.coroutineContext
 
-data class RecoveryBatchResult(
+data class VideoRecoveryBatchResult(
     val succeededCount: Int,
     val failedCount: Int,
-    val destinationSummary: String,
+    val destinationPath: String,
     val recoveredPaths: List<String>,
 )
 
 /**
- * Restores selected recoverable or carved files into `/storage/emulated/0/RecoveredFiles/[Category]/`
- * without overwriting existing files, and invokes MediaScannerConnection so restored media
- * immediately appears in the device Gallery.
+ * Restores selected videos (> 1 MB) into `/storage/emulated/0/RecoveredVideos/`
+ * without overwriting existing files, and invokes [MediaScannerConnection] so restored
+ * videos appear immediately in the device Gallery.
  */
 class RecoveryManager(private val context: Context) {
 
     companion object {
-        private const val COPY_BUFFER_SIZE = 32 * 1024
+        private const val COPY_BUFFER_SIZE = 32 * 1024 // 32 KB streaming buffer
     }
 
-    fun getRecoveryRootDirectory(): File {
+    fun getRecoveredVideosDirectory(): File {
         val extRoot = Environment.getExternalStorageDirectory()
-        val publicDir = File(extRoot, StorageScanner.RECOVERED_ROOT_FOLDER)
+        val publicDir = File(extRoot, StorageScanner.RECOVERED_VIDEOS_FOLDER)
         if (canWriteToDirectory(publicDir)) {
             return publicDir
         }
-        // Fallback to app-specific external files dir if scoped storage prevents public root write
         return File(
-            context.getExternalFilesDir(null) ?: context.filesDir,
-            StorageScanner.RECOVERED_ROOT_FOLDER,
+            context.getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: context.filesDir,
+            StorageScanner.RECOVERED_VIDEOS_FOLDER,
         ).apply { mkdirs() }
     }
 
     fun getStorageStats(): StorageStats {
-        val dataDir = Environment.getDataDirectory()
-        val statFs = StatFs(dataDir.path)
+        val statFs = StatFs(Environment.getDataDirectory().path)
         val total = statFs.totalBytes
         val free = statFs.availableBytes
         val used = (total - free).coerceAtLeast(0L)
 
-        val recoveredDir = getRecoveryRootDirectory()
+        val recoveredDir = getRecoveredVideosDirectory()
         var recoveredCount = 0
         var recoveredBytes = 0L
         if (recoveredDir.exists()) {
@@ -76,36 +73,40 @@ class RecoveryManager(private val context: Context) {
             totalBytes = total,
             usedBytes = used,
             freeBytes = free,
-            recoveredCount = recoveredCount,
-            recoveredBytes = recoveredBytes,
+            recoveredVideosCount = recoveredCount,
+            recoveredVideosBytes = recoveredBytes,
         )
     }
 
-    suspend fun recoverFiles(files: List<RecoverableFile>): RecoveryBatchResult =
+    suspend fun recoverVideos(videos: List<RecoverableVideo>): VideoRecoveryBatchResult =
         withContext(Dispatchers.IO) {
-            if (files.isEmpty()) {
-                return@withContext RecoveryBatchResult(0, 0, getRecoveryRootDirectory().absolutePath, emptyList())
+            if (videos.isEmpty()) {
+                return@withContext VideoRecoveryBatchResult(
+                    0,
+                    0,
+                    getRecoveredVideosDirectory().absolutePath,
+                    emptyList(),
+                )
             }
 
-            val rootDir = getRecoveryRootDirectory()
-            val canDirectWrite = canWriteToDirectory(rootDir)
+            val destDir = getRecoveredVideosDirectory()
+            val canDirectWrite = canWriteToDirectory(destDir)
             val scannedPaths = mutableListOf<String>()
             var succeeded = 0
             var failed = 0
 
-            for (item in files) {
+            for (video in videos) {
                 coroutineContext.ensureActive()
-                val categoryDir = File(rootDir, item.category.folderName).apply { mkdirs() }
-                val okPath = if (canDirectWrite && categoryDir.exists()) {
-                    recoverToDirectFile(item, categoryDir)
+                val restoredPath = if (canDirectWrite) {
+                    recoverToDirectFile(video, destDir)
                 } else {
-                    recoverViaMediaStoreOrAppDir(item, categoryDir)
+                    recoverViaMediaStoreOrAppDir(video, destDir)
                 }
 
-                if (okPath != null) {
+                if (restoredPath != null) {
                     succeeded++
-                    if (!okPath.startsWith("content://")) {
-                        scannedPaths.add(okPath)
+                    if (!restoredPath.startsWith("content://")) {
+                        scannedPaths.add(restoredPath)
                     }
                 } else {
                     failed++
@@ -121,18 +122,18 @@ class RecoveryManager(private val context: Context) {
                 )
             }
 
-            RecoveryBatchResult(
+            VideoRecoveryBatchResult(
                 succeededCount = succeeded,
                 failedCount = failed,
-                destinationSummary = rootDir.absolutePath,
+                destinationPath = destDir.absolutePath,
                 recoveredPaths = scannedPaths,
             )
         }
 
-    private fun recoverToDirectFile(item: RecoverableFile, categoryDir: File): String? {
-        val targetFile = resolveCollisionFreeFile(categoryDir, ensureExtension(item.name, item.extension))
+    private fun recoverToDirectFile(video: RecoverableVideo, destDir: File): String? {
+        val targetFile = resolveCollisionFreeFile(destDir, ensureExtension(video.name, video.extension))
         return runCatching {
-            openSourceStream(item)?.use { rawIn ->
+            openSourceStream(video)?.use { rawIn ->
                 BufferedInputStream(rawIn, COPY_BUFFER_SIZE).use { input ->
                     BufferedOutputStream(FileOutputStream(targetFile), COPY_BUFFER_SIZE).use { output ->
                         val buffer = ByteArray(COPY_BUFFER_SIZE)
@@ -149,52 +150,41 @@ class RecoveryManager(private val context: Context) {
         }.getOrNull()
     }
 
-    private fun recoverViaMediaStoreOrAppDir(item: RecoverableFile, fallbackDir: File): String? {
+    private fun recoverViaMediaStoreOrAppDir(video: RecoverableVideo, fallbackDir: File): String? {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val collection = when (item.category) {
-                RecoveryCategory.IMAGES -> MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                RecoveryCategory.VIDEOS -> MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                RecoveryCategory.AUDIO -> MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-                RecoveryCategory.DOCUMENTS -> MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-            }
-            val relativeDir = when (item.category) {
-                RecoveryCategory.IMAGES -> "${Environment.DIRECTORY_PICTURES}/RecoveredFiles"
-                RecoveryCategory.VIDEOS -> "${Environment.DIRECTORY_MOVIES}/RecoveredFiles"
-                RecoveryCategory.AUDIO -> "${Environment.DIRECTORY_MUSIC}/RecoveredFiles"
-                RecoveryCategory.DOCUMENTS -> "${Environment.DIRECTORY_DOWNLOADS}/RecoveredFiles"
-            }
-            val mime = FileSignature.fromExtension(item.extension)?.mimeType ?: "*/*"
+            val collection = MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val mime = FileSignature.mimeTypeForExtension(video.extension)
             val values = ContentValues().apply {
-                put(MediaStore.MediaColumns.DISPLAY_NAME, ensureExtension(item.name, item.extension))
-                put(MediaStore.MediaColumns.MIME_TYPE, mime)
-                put(MediaStore.MediaColumns.RELATIVE_PATH, relativeDir)
-                put(MediaStore.MediaColumns.IS_PENDING, 1)
+                put(MediaStore.Video.Media.DISPLAY_NAME, ensureExtension(video.name, video.extension))
+                put(MediaStore.Video.Media.MIME_TYPE, mime)
+                put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/${StorageScanner.RECOVERED_VIDEOS_FOLDER}")
+                put(MediaStore.Video.Media.IS_PENDING, 1)
             }
             val insertedUri = runCatching {
                 context.contentResolver.insert(collection, values)
             }.getOrNull()
 
             if (insertedUri != null) {
-                val copied = runCatching {
-                    openSourceStream(item)?.use { input ->
+                val ok = runCatching {
+                    openSourceStream(video)?.use { input ->
                         context.contentResolver.openOutputStream(insertedUri)?.use { output ->
                             input.copyTo(output, COPY_BUFFER_SIZE)
                         }
                     }
                     values.clear()
-                    values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    values.put(MediaStore.Video.Media.IS_PENDING, 0)
                     context.contentResolver.update(insertedUri, values, null, null)
                     true
                 }.getOrDefault(false)
-                if (copied) return insertedUri.toString()
+                if (ok) return insertedUri.toString()
             }
         }
-        return recoverToDirectFile(item, fallbackDir)
+        return recoverToDirectFile(video, fallbackDir)
     }
 
-    private fun openSourceStream(item: RecoverableFile) =
-        File(item.path).takeIf { it.exists() && it.isFile && it.canRead() }?.let { FileInputStream(it) }
-            ?: item.contentUriString?.let { context.contentResolver.openInputStream(Uri.parse(it)) }
+    private fun openSourceStream(video: RecoverableVideo) =
+        File(video.path).takeIf { it.exists() && it.isFile && it.canRead() }?.let { FileInputStream(it) }
+            ?: video.contentUriString?.let { context.contentResolver.openInputStream(Uri.parse(it)) }
 
     fun resolveCollisionFreeFile(directory: File, desiredName: String): File {
         directory.mkdirs()
@@ -206,14 +196,14 @@ class RecoveryManager(private val context: Context) {
         val ext = if (dotIdx > 0) desiredName.substring(dotIdx) else ""
         var counter = 1
         while (candidate.exists()) {
-            candidate = File(directory, "$base ($counter)$ext")
+            candidate = File(directory, "${base}_$counter$ext")
             counter++
         }
         return candidate
     }
 
     private fun ensureExtension(name: String, extension: String): String {
-        val cleanName = name.ifBlank { "recovered_file" }
+        val cleanName = name.ifBlank { "recovered_video" }
         return if (cleanName.contains('.')) cleanName else "$cleanName.$extension"
     }
 
@@ -224,32 +214,30 @@ class RecoveryManager(private val context: Context) {
         }.getOrDefault(false)
     }
 
-    fun buildOpenIntent(item: RecoverableFile): Intent? {
-        val uri = resolveShareableUri(item) ?: return null
-        val mime = FileSignature.fromExtension(item.extension)?.mimeType ?: "*/*"
+    fun buildOpenIntent(video: RecoverableVideo): Intent? {
+        val uri = resolveShareableUri(video) ?: return null
         return Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, mime)
+            setDataAndType(uri, FileSignature.mimeTypeForExtension(video.extension))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     }
 
-    fun buildShareIntent(item: RecoverableFile): Intent? {
-        val uri = resolveShareableUri(item) ?: return null
-        val mime = FileSignature.fromExtension(item.extension)?.mimeType ?: "*/*"
+    fun buildShareIntent(video: RecoverableVideo): Intent? {
+        val uri = resolveShareableUri(video) ?: return null
         return Intent(Intent.ACTION_SEND).apply {
-            type = mime
+            type = FileSignature.mimeTypeForExtension(video.extension)
             putExtra(Intent.EXTRA_STREAM, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
     }
 
-    private fun resolveShareableUri(item: RecoverableFile): Uri? {
-        val file = File(item.path)
+    private fun resolveShareableUri(video: RecoverableVideo): Uri? {
+        val file = File(video.path)
         if (file.exists() && file.isFile) {
             return runCatching {
                 FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
             }.getOrNull()
         }
-        return item.contentUriString?.let { Uri.parse(it) }
+        return video.contentUriString?.let { Uri.parse(it) }
     }
 }

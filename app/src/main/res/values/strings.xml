@@ -1,130 +1,103 @@
 <resources>
-    <string name="app_name">DiskVault</string>
-    <string name="app_tagline">Forensic No-Root File Recovery &amp; Binary Carving</string>
+    <string name="app_name">مستعيد الفيديو</string>
+    <string name="app_tagline">استعادة الفيديوهات الأكبر من 1 ميجابايت (+1 MB)</string>
 
     <!-- Navigation & General -->
-    <string name="nav_dashboard">Dashboard</string>
-    <string name="nav_carver">Carve</string>
-    <string name="nav_trash_guard">Trash Guard</string>
-    <string name="nav_results">Results</string>
-    <string name="action_back">Back</string>
-    <string name="action_cancel">Cancel</string>
-    <string name="action_close">Close</string>
-    <string name="action_open">Open</string>
-    <string name="action_share">Share</string>
-    <string name="action_delete">Delete</string>
-    <string name="action_restore">Restore</string>
+    <string name="nav_dashboard">الرئيسية</string>
+    <string name="nav_results">الفيديوهات</string>
+    <string name="nav_carver">النحت الثنائي</string>
+    <string name="action_back">رجوع</string>
+    <string name="action_cancel">إلغاء</string>
+    <string name="action_close">إغلاق</string>
+    <string name="action_open">تشغيل خارجي</string>
+    <string name="action_share">مشاركة</string>
+    <string name="action_grant">منح الصلاحية</string>
 
-    <!-- Permission Onboarding -->
-    <string name="onboarding_title">Storage Access Required</string>
-    <string name="onboarding_subtitle">DiskVault inspects hidden directories, thumbnail caches, and shared storage to locate recoverable media and documents without root access.</string>
-    <string name="onboarding_why_all_files_title">All Files Access (Android 11+)</string>
-    <string name="onboarding_why_all_files_desc">Required to scan hidden folders (.thumbnails, .trash, app caches) and write restored files to /RecoveredFiles.</string>
-    <string name="onboarding_why_legacy_title">Media &amp; Storage Permissions</string>
-    <string name="onboarding_why_legacy_desc">Allows reading recoverable photos, videos, audio, and documents across shared storage.</string>
-    <string name="onboarding_why_privacy_title">100% On-Device &amp; Private</string>
-    <string name="onboarding_why_privacy_desc">All scanning, hashing, and binary carving run locally on your device. Zero cloud uploads.</string>
-    <string name="onboarding_grant_all_files">Grant All Files Access</string>
-    <string name="onboarding_grant_runtime">Grant Storage Permission</string>
-    <string name="onboarding_continue_limited">Continue with Limited SAF Mode</string>
-    <string name="onboarding_permission_granted">Full Storage Access Active</string>
-    <string name="onboarding_continue_dashboard">Enter DiskVault</string>
+    <!-- Permission Onboarding (Android 10 Legacy + Android 11+ MANAGE_EXTERNAL_STORAGE) -->
+    <string name="onboarding_title">صلاحية الوصول للتخزين مطلوبة</string>
+    <string name="onboarding_subtitle">يحتاج التطبيق إلى صلاحية الوصول للملفات لفحص التخزين المشترك والمجلدات المخفية والكاش بحثاً عن الفيديوهات التي يتجاوز حجمها 1 ميجابايت.</string>
+    <string name="onboarding_why_android10_title">دعم Android 10 (API 29) والتخزين التقليدي</string>
+    <string name="onboarding_why_android10_desc">تم تفعيل requestLegacyExternalStorage وصلاحيات القراءة والكتابة للوصول الكامل إلى مجلدات الفيديو والمجلدات المخفية على أندرويد 10 وما دون.</string>
+    <string name="onboarding_why_all_files_title">الوصول لجميع الملفات (Android 11+)</string>
+    <string name="onboarding_why_all_files_desc">مطلوب لفحص المجلدات المخفية (.thumbnails و .trash) وذاكرة الكاش وحفظ الفيديوهات المستعادة في /RecoveredVideos/.</string>
+    <string name="onboarding_why_privacy_title">عمل محلي بالكامل وبدون روت</string>
+    <string name="onboarding_why_privacy_desc">جميع عمليات الفحص والنحت الثنائي وفحص سلامة الفيديو تتم محلياً على جهازك دون رفع أي بيانات.</string>
+    <string name="onboarding_grant_all_files">منح صلاحية الوصول لجميع الملفات</string>
+    <string name="onboarding_grant_runtime">منح صلاحية التخزين والوسائط</string>
+    <string name="onboarding_pick_saf">اختيار مجلد يدوياً عبر SAF</string>
+    <string name="onboarding_permission_granted">صلاحية الوصول للملفات مفعلة بنجاح</string>
+    <string name="onboarding_continue_dashboard">المتابعة إلى لوحة التحكم</string>
 
     <!-- Dashboard -->
-    <string name="dashboard_storage_title">Device Storage</string>
-    <string name="dashboard_storage_summary">%1$s used of %2$s (%3$s free)</string>
-    <string name="dashboard_start_deep_scan">Start Deep Scan</string>
-    <string name="dashboard_quick_scans">Quick Category Scans</string>
-    <string name="dashboard_advanced_tools">Forensic Tools</string>
-    <string name="cat_photos">Photos</string>
-    <string name="cat_videos">Videos</string>
-    <string name="cat_audio">Audio</string>
-    <string name="cat_docs">Documents</string>
-    <string name="cat_deep_carve">Deep Carve Mode</string>
-    <string name="cat_recycle_bin">Recycle Bin</string>
-    <string name="cat_photos_desc">JPG, PNG, WEBP &amp; .thumbnails</string>
-    <string name="cat_videos_desc">MP4, MKV &amp; cached clips</string>
-    <string name="cat_audio_desc">MP3, WAV, M4A recordings</string>
-    <string name="cat_docs_desc">PDF, DOCX, ZIP archives</string>
-    <string name="cat_carve_desc">Carve .img / .dd / .bin streams</string>
-    <string name="cat_trash_desc">%1$d protected items in vault</string>
-    <string name="trash_guard_banner_active">Trash Guard Active</string>
-    <string name="trash_guard_banner_paused">Trash Guard Paused</string>
-    <string name="trash_guard_watching_count">Watching %1$d folder(s) for deletions</string>
+    <string name="dashboard_badge_filter">فلتر صارم: الفيديوهات &gt; 1 MB فقط</string>
+    <string name="dashboard_hero_title">استعادة الفيديوهات (+1MB)</string>
+    <string name="dashboard_hero_subtitle">فحص شامل للمجلدات المخفية والكاش واستخراج مقاطع الفيديو الكبيرة بدقة عالية.</string>
+    <string name="dashboard_storage_title">مساحة تخزين الجهاز</string>
+    <string name="dashboard_storage_summary">المستخدم %1$s من %2$s (متاح %3$s)</string>
+    <string name="dashboard_restored_count">%1$d فيديو مستعاد</string>
+    <string name="dashboard_start_video_scan">بدء فحص الفيديوهات (+1MB)</string>
+    <string name="dashboard_view_previous">عرض نتائج الفحص السابق (%1$d فيديو)</string>
+    <string name="dashboard_threshold_title">حد الحجم الأدنى للفيديوهات</string>
+    <string name="dashboard_threshold_mib">1 MiB صارم (&gt; 1,048,576 بايت)</string>
+    <string name="dashboard_threshold_mb">1 MB عشري (&gt; 1,000,000 بايت)</string>
+    <string name="dashboard_default_sort">الترتيب الافتراضي للنتائج</string>
+    <string name="dashboard_quick_actions">أوضاع الفحص والاستخراج</string>
+    <string name="dashboard_scan_hidden_title">فحص الكاش والمجلدات المخفية</string>
+    <string name="dashboard_scan_hidden_desc">فحص .thumbnails وملفات التطبيقات والكاش (&gt; 1MB)</string>
+    <string name="dashboard_carver_title">نحت الفيديوهات بالبايتات</string>
+    <string name="dashboard_carver_desc">فحص صور .img / .dd / .bin عبر SAF (&gt; 1MB)</string>
+    <string name="dashboard_perm_warning">صلاحية الوصول الكامل غير مفعلة؛ فعّلها للوصول إلى المجلدات المخفية والكاش.</string>
+    <string name="dashboard_perm_required_msg">يلزم منح صلاحية التخزين أو اختيار مجلد SAF لبدء الفحص</string>
 
     <!-- Scanning Screen -->
-    <string name="scanning_title">Deep Storage Scan</string>
-    <string name="scanning_preparing">Initializing forensic scanner…</string>
-    <string name="scanning_hashing">Computing hashes &amp; validating headers…</string>
-    <string name="scanning_current_path">Inspecting: %1$s</string>
-    <string name="scanning_files_inspected">%1$d files inspected</string>
-    <string name="scanning_hidden_hits">%1$d hidden/cache hits</string>
-    <string name="scanning_stop">Cancel Scan</string>
+    <string name="scanning_title">جاري فحص الفيديوهات (+1MB)</string>
+    <string name="scanning_preparing">جاري تهيئة محرك فحص الفيديو…</string>
+    <string name="scanning_analyzing_meta">جاري استخراج المدة وفحص سلامة الفيديو…</string>
+    <string name="scanning_found_label">فيديو مكتشف (&gt; 1MB)</string>
+    <string name="scanning_files_inspected">تم فحص %1$d ملف</string>
+    <string name="scanning_skipped_small">تم استبعاد %1$d ملف صغير (&lt; 1MB)</string>
+    <string name="scanning_hidden_hits">%1$d فيديو من مجلدات مخفية/كاش</string>
+    <string name="scanning_stop">إيقاف الفحص فوراً</string>
 
     <!-- Results Screen -->
-    <string name="results_title">Scan Results (%1$d)</string>
-    <string name="results_filter_all">All</string>
-    <string name="results_filter_images">Images</string>
-    <string name="results_filter_videos">Videos</string>
-    <string name="results_filter_audio">Audio</string>
-    <string name="results_filter_docs">Docs</string>
-    <string name="results_sort_date">Date</string>
-    <string name="results_sort_size">Size</string>
-    <string name="results_sort_type">Type</string>
-    <string name="results_hide_duplicates">Hide Duplicates (%1$d)</string>
-    <string name="results_hide_corrupted">Hide Corrupted (%1$d)</string>
-    <string name="results_select_all">Select All</string>
-    <string name="results_clear_selection">Clear</string>
-    <string name="results_recover_selected">Recover (%1$d)</string>
-    <string name="results_empty_title">No Recoverable Files Found</string>
-    <string name="results_empty_body">Try running a Deep Scan, enabling All Files Access, or carving a raw disk image in Deep Carve Mode.</string>
-    <string name="badge_hidden">Hidden</string>
-    <string name="badge_cache">Cache</string>
-    <string name="badge_corrupted">Corrupted</string>
-    <string name="badge_duplicate">Duplicate (%1$dx)</string>
-    <string name="badge_carved">Carved</string>
-    <string name="badge_verified">Verified</string>
+    <string name="results_title">الفيديوهات المكتشفة (%1$d)</string>
+    <string name="results_filter_all">الكل</string>
+    <string name="results_verified_only">السليمة فقط (%1$d)</string>
+    <string name="results_sort_size">الحجم</string>
+    <string name="results_sort_date">التاريخ</string>
+    <string name="results_sort_type">الصيغة</string>
+    <string name="results_sort_duration">المدة</string>
+    <string name="results_select_all">تحديد الكل</string>
+    <string name="results_clear_selection">إلغاء التحديد</string>
+    <string name="results_recover_selected">استعادة المختار (%1$d)</string>
+    <string name="results_empty_title">لا توجد فيديوهات أكبر من 1 ميجابايت</string>
+    <string name="results_empty_body">اضغط على "بدء فحص الفيديوهات (+1MB)" من الرئيسية أو استخدم وضع النحت الثنائي لفحص صور التخزين.</string>
+    <string name="badge_hidden">مجلد مخفي</string>
+    <string name="badge_cache">كاش</string>
+    <string name="badge_carved">منحوت</string>
+    <string name="badge_verified">فيديو سليم</string>
+    <string name="badge_corrupted">تالف/غير مكتمل</string>
 
-    <!-- Preview Dialog -->
-    <string name="preview_title">File Inspection</string>
-    <string name="preview_path">Source Path</string>
-    <string name="preview_size">File Size</string>
-    <string name="preview_hash">SHA-256 Digest</string>
-    <string name="preview_integrity">Header/Footer Check</string>
-    <string name="preview_integrity_ok">Valid signature &amp; structure</string>
-    <string name="preview_integrity_corrupt">Damaged or truncated header/footer</string>
-    <string name="preview_recover_one">Recover This File</string>
-    <string name="preview_play_audio">Play Audio Sample</string>
-    <string name="preview_stop_audio">Stop Audio</string>
+    <!-- Video Preview Dialog -->
+    <string name="preview_title">معاينة الفيديو قبل الاستعادة</string>
+    <string name="preview_size">الحجم الفعلي</string>
+    <string name="preview_duration">المدة والدقة</string>
+    <string name="preview_path">المسار الكامل</string>
+    <string name="preview_integrity">فحص الترويسة والقراءة</string>
+    <string name="preview_integrity_ok">فيديو سليم وقابل للتشغيل</string>
+    <string name="preview_integrity_corrupt">تعذر التحقق من بنية الفيديو أو الترويسة تالفة</string>
+    <string name="preview_recover_one">استعادة هذا الفيديو</string>
 
-    <!-- Recovery Result -->
-    <string name="recovery_success_msg">Recovered %1$d file(s) to %2$s</string>
-    <string name="recovery_partial_msg">Recovered %1$d file(s), %2$d failed</string>
-
-    <!-- Deep Carve Mode -->
-    <string name="carver_title">Binary File Carving Engine</string>
-    <string name="carver_subtitle">Stream raw storage dumps (.img, .dd, .bin) or SD card files via SAF using chunked 64 KB magic-byte signature scanning.</string>
-    <string name="carver_pick_image">Select Disk Image (.img / .dd / .bin)</string>
-    <string name="carver_create_sample">Generate Test Forensic Image</string>
-    <string name="carver_signatures_label">Target File Signatures</string>
-    <string name="carver_start">Start Binary Carving</string>
-    <string name="carver_stop">Stop Carving</string>
-    <string name="carver_bytes_scanned">%1$s / %2$s scanned</string>
-    <string name="carver_carved_count">%1$d file(s) carved</string>
-    <string name="carver_empty_title">No Carved Files Yet</string>
-    <string name="carver_empty_body">Pick a raw .img/.dd/.bin file via SAF or generate a local forensic sample image to test live magic-byte extraction.</string>
-    <string name="carver_recover_all">Recover Carved Files</string>
-
-    <!-- Smart Recycle Bin / Trash Guard -->
-    <string name="trash_title">Smart Recycle Bin</string>
-    <string name="trash_subtitle">Protects selected folders using live FileObserver + periodic WorkManager snapshots, backing up files into a private vault before permanent loss.</string>
-    <string name="trash_toggle_label">Background Trash Guard</string>
-    <string name="trash_watched_folders">Protected Folders</string>
-    <string name="trash_add_folder">Add Folder</string>
-    <string name="trash_sync_now">Sync Snapshot Now</string>
-    <string name="trash_vault_items">Vaulted Deleted Files (%1$d)</string>
-    <string name="trash_empty_title">Vault Is Clean</string>
-    <string name="trash_empty_body">When files are deleted from your protected folders (such as DCIM/Camera or Download), DiskVault captures their backed-up copy here.</string>
-    <string name="trash_restore_success">Restored %1$s to %2$s</string>
-    <string name="trash_purged_msg">Removed %1$s from vault</string>
+    <!-- Binary Video Carver -->
+    <string name="carver_title">محرك نحت الفيديوهات بالبايتات</string>
+    <string name="carver_subtitle">يقرأ تدفق البايتات من صور التخزين (.img, .dd, .bin) عبر SAF بمخزن 64KB للبحث عن تواقيع MP4 و MKV و WEBM و AVI و MOV و 3GP و FLV الأكبر من 1 ميجابايت فقط.</string>
+    <string name="carver_pick_image">اختيار ملف صورة تخزين (.img / .dd / .bin)</string>
+    <string name="carver_create_sample">إنشاء وفحص صورة اختبارية (+1.2 MB)</string>
+    <string name="carver_signatures_label">تواقيع الفيديو المستهدفة</string>
+    <string name="carver_stop">إيقاف النحت</string>
+    <string name="carver_bytes_scanned">تم مسح %1$s من %2$s</string>
+    <string name="carver_carved_count">تم استخراج %1$d فيديو (&gt; 1MB)</string>
+    <string name="carver_empty_title">لم يتم نحت أي فيديو بعد</string>
+    <string name="carver_empty_body">اختر صورة تخزين عبر SAF أو اضغط على زر إنشاء صورة اختبارية (+1.2 MB) لتجربة محرك النحت الثنائي مباشرة.</string>
+    <string name="carver_recover_all">استعادة الفيديوهات المستخرجة</string>
 </resources>

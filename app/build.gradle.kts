@@ -122,7 +122,7 @@ dependencies {
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.androidx.documentfile)
-  implementation(libs.androidx.work.runtime.ktx)
+  // implementation(libs.androidx.work.runtime.ktx)
   // implementation(libs.androidx.media3.exoplayer)
   // implementation(libs.androidx.media3.exoplayer.hls)
   // implementation(libs.androidx.media3.ui)

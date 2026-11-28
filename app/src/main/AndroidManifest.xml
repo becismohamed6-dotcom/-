@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Storage Permissions for Android 7–10 (API 24–29) and 11–12 (API 30–32) -->
+    <!-- صلاحيات التخزين لأجهزة Android 10 (API 29) وما دون، و Android 11-12 -->
     <uses-permission
         android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
@@ -10,12 +10,10 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="29" />
 
-    <!-- Granular Media Permissions for Android 13+ (API 33+) fallback -->
-    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <!-- صلاحية قراءة الفيديو الدقيقة في Android 13+ (API 33+) -->
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
 
-    <!-- All Files Access for Android 11+ (API 30+) Deep Storage & Hidden Folder Scanning -->
+    <!-- صلاحية الوصول الشامل لجميع الملفات في Android 11+ (API 30+) -->
     <uses-permission
         android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
         tools:ignore="ScopedStorage" />
@@ -44,7 +42,7 @@
             </intent-filter>
         </activity>
 
-        <!-- FileProvider for secure sharing and opening of recovered and carved files -->
+        <!-- FileProvider للمشاركة الآمنة ومعاينة الفيديوهات المستعادة والمنحوتة -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"

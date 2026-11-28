@@ -1,6 +1,8 @@
 package com.example
 
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -17,13 +19,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.FolderCopy
 import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.outlined.Dashboard
-import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.FolderCopy
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -34,15 +34,19 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -55,15 +59,16 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ui.RecoveryEvent
 import com.example.ui.RecoveryViewModel
-import com.example.ui.components.FilePreviewDialog
+import com.example.ui.components.VideoPreviewDialog
 import com.example.ui.screens.CarverScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.OnboardingScreen
 import com.example.ui.screens.ResultsScreen
 import com.example.ui.screens.ScanningScreen
-import com.example.ui.screens.TrashGuardScreen
 import com.example.ui.theme.DiskVaultTheme
 import com.example.util.PermissionHelper
+import kotlinx.coroutines.launch
+import java.util.Locale
 
 object AppRoutes {
     const val ONBOARDING = "onboarding"
@@ -71,7 +76,6 @@ object AppRoutes {
     const val SCANNING = "scanning"
     const val RESULTS = "results"
     const val CARVER = "carver"
-    const val TRASH_GUARD = "trash_guard"
 }
 
 private data class TopNavItem(
@@ -88,23 +92,25 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             DiskVaultTheme {
-                DiskVaultApp()
+                VideoRecoveryApp()
             }
         }
     }
 }
 
 @Composable
-fun DiskVaultApp(
+fun VideoRecoveryApp(
     viewModel: RecoveryViewModel = viewModel(),
 ) {
-    val context = LocalContext.current
+    val baseContext = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val navController = rememberNavController()
     val snackbarHostState = remember { SnackbarHostState() }
+    val uiScope = rememberCoroutineScope()
 
-    // Refresh permissions & storage stats whenever returning from System Settings
+    val arabicContext = remember(baseContext) { applyArabicLocale(baseContext) }
+
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -115,7 +121,6 @@ fun DiskVaultApp(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // Permission & SAF Launchers
     val runtimePermissionsLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) {
@@ -133,7 +138,7 @@ fun DiskVaultApp(
     ) { uri ->
         if (uri != null) {
             runCatching {
-                context.contentResolver.takePersistableUriPermission(
+                baseContext.contentResolver.takePersistableUriPermission(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION,
                 )
@@ -147,14 +152,6 @@ fun DiskVaultApp(
         }
     }
 
-    val trashFolderTreeLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree(),
-    ) { uri ->
-        if (uri != null) {
-            viewModel.addWatchedFolderFromTreeUri(uri)
-        }
-    }
-
     val carveImagePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
     ) { uri ->
@@ -163,7 +160,6 @@ fun DiskVaultApp(
         }
     }
 
-    // Listen for one-shot events (snackbars & scan completion navigation)
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
@@ -193,8 +189,8 @@ fun DiskVaultApp(
             TopNavItem(
                 route = AppRoutes.RESULTS,
                 labelRes = R.string.nav_results,
-                selectedIcon = Icons.Filled.FolderCopy,
-                unselectedIcon = Icons.Outlined.FolderCopy,
+                selectedIcon = Icons.Filled.VideoLibrary,
+                unselectedIcon = Icons.Outlined.VideoLibrary,
                 testTag = "nav_results",
             ),
             TopNavItem(
@@ -204,13 +200,6 @@ fun DiskVaultApp(
                 unselectedIcon = Icons.Outlined.Memory,
                 testTag = "nav_carver",
             ),
-            TopNavItem(
-                route = AppRoutes.TRASH_GUARD,
-                labelRes = R.string.nav_trash_guard,
-                selectedIcon = Icons.Filled.DeleteSweep,
-                unselectedIcon = Icons.Outlined.DeleteSweep,
-                testTag = "nav_trash_guard",
-            ),
         )
     }
 
@@ -218,216 +207,211 @@ fun DiskVaultApp(
         AppRoutes.DASHBOARD,
         AppRoutes.RESULTS,
         AppRoutes.CARVER,
-        AppRoutes.TRASH_GUARD,
     )
 
     val startDestination = remember {
-        if (PermissionHelper.checkPermissionState(context).hasAnyAccess) {
+        if (PermissionHelper.checkPermissionState(baseContext).hasAnyAccess) {
             AppRoutes.DASHBOARD
         } else {
             AppRoutes.ONBOARDING
         }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useNavigationRail = maxWidth >= 600.dp
+    fun launchScanCheckingPermissions(hiddenAndCacheOnly: Boolean) {
+        if (!uiState.permissionState.hasAnyAccess && uiState.safScanTreeUri == null) {
+            uiScope.launch {
+                snackbarHostState.showSnackbar(arabicContext.getString(R.string.dashboard_perm_required_msg))
+            }
+            navController.navigate(AppRoutes.ONBOARDING)
+        } else {
+            viewModel.startVideoScan(hiddenAndCacheOnly = hiddenAndCacheOnly)
+            navController.navigate(AppRoutes.SCANNING)
+        }
+    }
 
-        Scaffold(
-            contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            bottomBar = {
-                if (showChrome && !useNavigationRail) {
-                    NavigationBar {
-                        topDestinations.forEach { dest ->
-                            val selected = currentRoute == dest.route
-                            NavigationBarItem(
-                                selected = selected,
-                                onClick = {
-                                    navController.navigate(dest.route) {
-                                        popUpTo(AppRoutes.DASHBOARD) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = stringResource(dest.labelRes),
-                                    )
-                                },
-                                label = { Text(stringResource(dest.labelRes)) },
-                                modifier = Modifier.testTag(dest.testTag),
-                            )
+    CompositionLocalProvider(
+        LocalContext provides arabicContext,
+        LocalLayoutDirection provides LayoutDirection.Rtl,
+    ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val useNavigationRail = maxWidth >= 600.dp
+
+            Scaffold(
+                contentWindowInsets = WindowInsets.safeDrawing,
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                bottomBar = {
+                    if (showChrome && !useNavigationRail) {
+                        NavigationBar {
+                            topDestinations.forEach { dest ->
+                                val selected = currentRoute == dest.route
+                                NavigationBarItem(
+                                    selected = selected,
+                                    onClick = {
+                                        navController.navigate(dest.route) {
+                                            popUpTo(AppRoutes.DASHBOARD) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                            contentDescription = stringResource(dest.labelRes),
+                                        )
+                                    },
+                                    label = { Text(stringResource(dest.labelRes)) },
+                                    modifier = Modifier.testTag(dest.testTag),
+                                )
+                            }
                         }
                     }
-                }
-            },
-        ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-            ) {
-                if (showChrome && useNavigationRail) {
-                    NavigationRail(modifier = Modifier.fillMaxHeight()) {
-                        topDestinations.forEach { dest ->
-                            val selected = currentRoute == dest.route
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = {
-                                    navController.navigate(dest.route) {
-                                        popUpTo(AppRoutes.DASHBOARD) { saveState = true }
-                                        launchSingleTop = true
-                                        restoreState = true
-                                    }
-                                },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = stringResource(dest.labelRes),
-                                    )
-                                },
-                                label = { Text(stringResource(dest.labelRes)) },
-                                modifier = Modifier.testTag(dest.testTag),
-                            )
+                },
+            ) { innerPadding ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(innerPadding),
+                ) {
+                    if (showChrome && useNavigationRail) {
+                        NavigationRail(modifier = Modifier.fillMaxHeight()) {
+                            topDestinations.forEach { dest ->
+                                val selected = currentRoute == dest.route
+                                NavigationRailItem(
+                                    selected = selected,
+                                    onClick = {
+                                        navController.navigate(dest.route) {
+                                            popUpTo(AppRoutes.DASHBOARD) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    },
+                                    icon = {
+                                        Icon(
+                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                            contentDescription = stringResource(dest.labelRes),
+                                        )
+                                    },
+                                    label = { Text(stringResource(dest.labelRes)) },
+                                    modifier = Modifier.testTag(dest.testTag),
+                                )
+                            }
                         }
                     }
-                }
 
-                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
-                    NavHost(
-                        navController = navController,
-                        startDestination = startDestination,
-                    ) {
-                        composable(AppRoutes.ONBOARDING) {
-                            OnboardingScreen(
-                                permissionState = uiState.permissionState,
-                                onRequestAllFilesAccess = {
-                                    allFilesSettingsLauncher.launch(
-                                        PermissionHelper.buildAllFilesAccessIntent(context),
-                                    )
-                                },
-                                onRequestRuntimePermissions = {
-                                    runtimePermissionsLauncher.launch(
-                                        PermissionHelper.requiredRuntimePermissions(),
-                                    )
-                                },
-                                onPickSafFolder = {
-                                    safScanTreeLauncher.launch(null)
-                                },
-                                onContinueToDashboard = {
-                                    viewModel.continueWithLimitedMode()
-                                    navController.navigate(AppRoutes.DASHBOARD) {
-                                        popUpTo(AppRoutes.ONBOARDING) { inclusive = true }
-                                    }
-                                },
-                            )
-                        }
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                        NavHost(
+                            navController = navController,
+                            startDestination = startDestination,
+                        ) {
+                            composable(AppRoutes.ONBOARDING) {
+                                OnboardingScreen(
+                                    permissionState = uiState.permissionState,
+                                    onRequestAllFilesAccess = {
+                                        allFilesSettingsLauncher.launch(
+                                            PermissionHelper.buildAllFilesAccessIntent(baseContext),
+                                        )
+                                    },
+                                    onRequestRuntimePermissions = {
+                                        runtimePermissionsLauncher.launch(
+                                            PermissionHelper.requiredRuntimePermissions(),
+                                        )
+                                    },
+                                    onPickSafFolder = {
+                                        safScanTreeLauncher.launch(null)
+                                    },
+                                    onContinueToDashboard = {
+                                        viewModel.continueToDashboard()
+                                        navController.navigate(AppRoutes.DASHBOARD) {
+                                            popUpTo(AppRoutes.ONBOARDING) { inclusive = true }
+                                        }
+                                    },
+                                )
+                            }
 
-                        composable(AppRoutes.DASHBOARD) {
-                            DashboardScreen(
-                                storageStats = uiState.storageStats,
-                                permissionState = uiState.permissionState,
-                                trashGuardEnabled = uiState.trashGuardEnabled,
-                                watchedFoldersCount = uiState.watchedFolders.count { it.isEnabled },
-                                vaultItemsCount = uiState.vaultItems.size,
-                                lastResultCount = uiState.allScannedFiles.size,
-                                onStartDeepScan = {
-                                    viewModel.startScan(targetCategory = null)
-                                    navController.navigate(AppRoutes.SCANNING)
-                                },
-                                onQuickScanCategory = { category ->
-                                    viewModel.startScan(targetCategory = category)
-                                    navController.navigate(AppRoutes.SCANNING)
-                                },
-                                onOpenCarver = {
-                                    navController.navigate(AppRoutes.CARVER) {
-                                        launchSingleTop = true
-                                    }
-                                },
-                                onOpenTrashGuard = {
-                                    navController.navigate(AppRoutes.TRASH_GUARD) {
-                                        launchSingleTop = true
-                                    }
-                                },
-                                onOpenResults = {
-                                    navController.navigate(AppRoutes.RESULTS) {
-                                        launchSingleTop = true
-                                    }
-                                },
-                                onOpenPermissions = {
-                                    navController.navigate(AppRoutes.ONBOARDING)
-                                },
-                            )
-                        }
+                            composable(AppRoutes.DASHBOARD) {
+                                DashboardScreen(
+                                    storageStats = uiState.storageStats,
+                                    permissionState = uiState.permissionState,
+                                    thresholdMode = uiState.thresholdMode,
+                                    sortOption = uiState.sortOption,
+                                    lastFoundCount = uiState.discoveredVideos.size,
+                                    onSelectThreshold = viewModel::setThresholdMode,
+                                    onSelectSort = viewModel::setSortOption,
+                                    onStartFullVideoScan = { launchScanCheckingPermissions(hiddenAndCacheOnly = false) },
+                                    onStartHiddenCacheScan = { launchScanCheckingPermissions(hiddenAndCacheOnly = true) },
+                                    onOpenCarver = {
+                                        navController.navigate(AppRoutes.CARVER) { launchSingleTop = true }
+                                    },
+                                    onOpenResults = {
+                                        navController.navigate(AppRoutes.RESULTS) { launchSingleTop = true }
+                                    },
+                                    onOpenPermissions = {
+                                        navController.navigate(AppRoutes.ONBOARDING)
+                                    },
+                                )
+                            }
 
-                        composable(AppRoutes.SCANNING) {
-                            ScanningScreen(
-                                scanProgress = uiState.scanProgress,
-                                onCancelScan = {
-                                    viewModel.cancelScan()
-                                    navController.popBackStack()
-                                },
-                            )
-                        }
+                            composable(AppRoutes.SCANNING) {
+                                ScanningScreen(
+                                    scanProgress = uiState.scanProgress,
+                                    onCancelScan = {
+                                        viewModel.cancelScan()
+                                        navController.popBackStack()
+                                    },
+                                )
+                            }
 
-                        composable(AppRoutes.RESULTS) {
-                            ResultsScreen(
-                                uiState = uiState,
-                                onSelectFilter = viewModel::setFilterCategory,
-                                onSelectSort = viewModel::setSortOption,
-                                onToggleHideDuplicates = viewModel::toggleHideDuplicates,
-                                onToggleHideCorrupted = viewModel::toggleHideCorrupted,
-                                onToggleSelection = viewModel::toggleSelection,
-                                onSelectAll = viewModel::selectAllFiltered,
-                                onClearSelection = viewModel::clearSelection,
-                                onPreviewFile = { file -> viewModel.openPreview(file) },
-                                onRecoverSelected = viewModel::recoverSelectedFiles,
-                            )
-                        }
+                            composable(AppRoutes.RESULTS) {
+                                ResultsScreen(
+                                    uiState = uiState,
+                                    onSelectFormatFilter = viewModel::setFormatFilter,
+                                    onSelectSort = viewModel::setSortOption,
+                                    onToggleVerifiedOnly = viewModel::toggleVerifiedOnly,
+                                    onToggleSelection = viewModel::toggleSelection,
+                                    onSelectAll = viewModel::selectAllFiltered,
+                                    onClearSelection = viewModel::clearSelection,
+                                    onPreviewVideo = { video -> viewModel.openPreview(video) },
+                                    onRecoverSelected = viewModel::recoverSelectedVideos,
+                                )
+                            }
 
-                        composable(AppRoutes.CARVER) {
-                            CarverScreen(
-                                uiState = uiState,
-                                onPickDiskImage = {
-                                    carveImagePickerLauncher.launch(arrayOf("*/*"))
-                                },
-                                onGenerateSampleAndCarve = viewModel::generateAndCarveSampleImage,
-                                onToggleSignature = viewModel::toggleCarveSignature,
-                                onCancelCarving = viewModel::cancelCarving,
-                                onToggleCarvedSelection = viewModel::toggleCarvedSelection,
-                                onPreviewFile = { file -> viewModel.openPreview(file) },
-                                onRecoverCarved = viewModel::recoverCarvedFiles,
-                            )
-                        }
-
-                        composable(AppRoutes.TRASH_GUARD) {
-                            TrashGuardScreen(
-                                uiState = uiState,
-                                onToggleTrashGuard = viewModel::setTrashGuardEnabled,
-                                onToggleFolder = viewModel::toggleWatchedFolder,
-                                onAddWatchedFolder = {
-                                    trashFolderTreeLauncher.launch(null)
-                                },
-                                onSyncNow = viewModel::syncTrashGuardNow,
-                                onRestoreVaultItem = viewModel::restoreTrashItem,
-                                onPurgeVaultItem = viewModel::purgeTrashItem,
-                            )
+                            composable(AppRoutes.CARVER) {
+                                CarverScreen(
+                                    uiState = uiState,
+                                    onPickDiskImage = {
+                                        carveImagePickerLauncher.launch(arrayOf("*/*"))
+                                    },
+                                    onGenerateSampleAndCarve = viewModel::generateAndCarveSampleVideoImage,
+                                    onToggleSignature = viewModel::toggleCarveSignature,
+                                    onCancelCarving = viewModel::cancelCarving,
+                                    onToggleCarvedSelection = viewModel::toggleCarvedSelection,
+                                    onPreviewVideo = { video -> viewModel.openPreview(video) },
+                                    onRecoverCarved = viewModel::recoverCarvedVideos,
+                                )
+                            }
                         }
                     }
                 }
             }
         }
-    }
 
-    // Global File Inspection / Preview Dialog
-    uiState.previewFile?.let { previewTarget ->
-        FilePreviewDialog(
-            file = previewTarget,
-            onDismiss = { viewModel.openPreview(null) },
-            onRecover = { viewModel.recoverSingleFile(previewTarget) },
-            onOpenExternally = { viewModel.openFileExternally(previewTarget) },
-            onShare = { viewModel.shareFileExternally(previewTarget) },
-        )
+        uiState.previewVideo?.let { previewTarget ->
+            VideoPreviewDialog(
+                video = previewTarget,
+                onDismiss = { viewModel.openPreview(null) },
+                onRecover = { viewModel.recoverSingleVideo(previewTarget) },
+                onOpenExternally = { viewModel.openVideoExternally(previewTarget) },
+                onShare = { viewModel.shareVideoExternally(previewTarget) },
+            )
+        }
     }
+}
+
+private fun applyArabicLocale(base: Context): Context {
+    val locale = Locale("ar")
+    val config = Configuration(base.resources.configuration).apply {
+        setLocale(locale)
+        setLayoutDirection(locale)
+    }
+    return base.createConfigurationContext(config)
 }

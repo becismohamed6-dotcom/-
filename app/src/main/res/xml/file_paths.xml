@@ -4,15 +4,12 @@
         name="external_storage"
         path="." />
     <external-path
-        name="recovered_files"
-        path="RecoveredFiles/" />
+        name="recovered_videos"
+        path="RecoveredVideos/" />
     <external-files-path
         name="app_external_files"
         path="." />
-    <files-path
-        name="trash_vault"
-        path="trash_vault/" />
     <cache-path
-        name="carved_cache"
+        name="carved_videos_cache"
         path="." />
 </paths>

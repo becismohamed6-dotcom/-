@@ -50,10 +50,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.engine.FileSignature
-import com.example.model.RecoverableFile
+import com.example.model.RecoverableVideo
 import com.example.ui.RecoveryUiState
-import com.example.ui.components.FileBadgesRow
-import com.example.ui.components.RecoverableThumbnail
+import com.example.ui.components.VideoBadgesRow
+import com.example.ui.components.VideoThumbnailBox
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.util.FormatUtils
 
@@ -66,7 +66,7 @@ fun CarverScreen(
     onToggleSignature: (FileSignature) -> Unit,
     onCancelCarving: () -> Unit,
     onToggleCarvedSelection: (String) -> Unit,
-    onPreviewFile: (RecoverableFile) -> Unit,
+    onPreviewVideo: (RecoverableVideo) -> Unit,
     onRecoverCarved: () -> Unit,
 ) {
     val progress = uiState.carveProgress
@@ -95,11 +95,7 @@ fun CarverScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(
-                            Icons.Filled.Memory,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                        )
+                        Icon(Icons.Filled.Memory, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Text(
                             text = stringResource(R.string.carver_title),
                             style = MaterialTheme.typography.headlineSmall,
@@ -113,7 +109,6 @@ fun CarverScreen(
                 }
             }
 
-            // Target Magic-Byte Signatures
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
@@ -136,9 +131,7 @@ fun CarverScreen(
                                 FilterChip(
                                     selected = selected,
                                     onClick = { onToggleSignature(sig) },
-                                    label = {
-                                        Text("${sig.extension.uppercase()} (${sig.headerHexPreview.take(11)})")
-                                    },
+                                    label = { Text("${sig.displayName} (${sig.headerHexPreview.take(14)})") },
                                     modifier = Modifier.testTag("carve_sig_${sig.name.lowercase()}"),
                                 )
                             }
@@ -147,7 +140,6 @@ fun CarverScreen(
                 }
             }
 
-            // Actions: Pick SAF .img/.dd/.bin OR Test Sample Image
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
@@ -180,7 +172,6 @@ fun CarverScreen(
                 }
             }
 
-            // Active Carving Progress Card
             if (progress.isCarving || progress.bytesScanned > 0L) {
                 item {
                     Card(
@@ -199,14 +190,14 @@ fun CarverScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Text(
-                                    text = progress.sourceDisplayName.ifBlank { "Raw Binary Stream" },
+                                    text = progress.sourceDisplayName.ifBlank { "تدفق بايتات خام" },
                                     style = MaterialTheme.typography.titleSmall,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f),
                                 )
                                 Text(
-                                    text = stringResource(R.string.carver_carved_count, progress.carvedCount),
+                                    text = stringResource(R.string.carver_carved_count, progress.carvedVideosCount),
                                     fontFamily = JetBrainsMonoFontFamily,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.primary,
@@ -248,7 +239,7 @@ fun CarverScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                 )
                                 Text(
-                                    text = progress.currentSignature,
+                                    text = "مستبعد (<1MB): ${progress.discardedSmallCount}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.secondary,
                                 )
@@ -271,8 +262,7 @@ fun CarverScreen(
                 }
             }
 
-            // Carved Results
-            if (uiState.carvedFiles.isEmpty() && !progress.isCarving) {
+            if (uiState.carvedVideos.isEmpty() && !progress.isCarving) {
                 item {
                     Surface(
                         color = MaterialTheme.colorScheme.surface,
@@ -304,46 +294,46 @@ fun CarverScreen(
                     }
                 }
             } else {
-                items(items = uiState.carvedFiles, key = { it.id }) { file ->
-                    val isSelected = file.id in uiState.selectedCarvedIds
+                items(items = uiState.carvedVideos, key = { it.id }) { video ->
+                    val isSelected = video.id in uiState.selectedCarvedIds
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onPreviewFile(file) }
-                            .testTag("carved_item_${file.id}"),
+                            .clickable { onPreviewVideo(video) }
+                            .testTag("carved_video_${video.id}"),
                     ) {
                         Row(
                             modifier = Modifier.padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
-                            RecoverableThumbnail(
-                                file = file,
-                                modifier = Modifier.size(56.dp),
+                            VideoThumbnailBox(
+                                video = video,
+                                modifier = Modifier.size(width = 76.dp, height = 56.dp),
                             )
                             Column(
                                 modifier = Modifier.weight(1f),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
                                 Text(
-                                    text = file.name,
+                                    text = video.name,
                                     style = MaterialTheme.typography.titleSmall,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 Text(
-                                    text = "Offset ${FormatUtils.formatHexOffset(file.carvedOffsetBytes ?: 0L)} • ${FormatUtils.formatBytes(file.sizeBytes)}",
+                                    text = "${FormatUtils.formatMegabytes(video.sizeBytes)} • Offset ${FormatUtils.formatHexOffset(video.carvedOffsetBytes ?: 0L)}",
                                     fontFamily = JetBrainsMonoFontFamily,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                FileBadgesRow(file = file)
+                                VideoBadgesRow(video = video)
                             }
                             Checkbox(
                                 checked = isSelected,
-                                onCheckedChange = { onToggleCarvedSelection(file.id) },
-                                modifier = Modifier.testTag("carved_checkbox_${file.id}"),
+                                onCheckedChange = { onToggleCarvedSelection(video.id) },
+                                modifier = Modifier.testTag("carved_checkbox_${video.id}"),
                             )
                         }
                     }

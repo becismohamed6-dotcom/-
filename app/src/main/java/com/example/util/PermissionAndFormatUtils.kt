@@ -7,7 +7,6 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
-import android.provider.DocumentsContract
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.example.model.PermissionState
@@ -18,6 +17,7 @@ import java.util.Locale
 object PermissionHelper {
 
     fun checkPermissionState(context: Context): PermissionState {
+        val isAndroid10Legacy = Build.VERSION.SDK_INT == Build.VERSION_CODES.Q
         val isAndroid11Plus = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
         val isAndroid13Plus = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
 
@@ -28,16 +28,15 @@ object PermissionHelper {
         }
 
         val hasLegacyOrMedia = if (isAndroid13Plus) {
-            hasPermission(context, Manifest.permission.READ_MEDIA_IMAGES) ||
-                hasPermission(context, Manifest.permission.READ_MEDIA_VIDEO) ||
-                hasPermission(context, Manifest.permission.READ_MEDIA_AUDIO)
+            hasPermission(context, Manifest.permission.READ_MEDIA_VIDEO)
         } else {
             hasLegacyStoragePermission(context)
         }
 
         return PermissionState(
             hasAllFilesAccess = hasAllFiles,
-            hasLegacyOrMediaStorage = hasLegacyOrMedia,
+            hasLegacyOrMediaVideo = hasLegacyOrMedia,
+            isAndroid10Legacy = isAndroid10Legacy,
             isAndroid11Plus = isAndroid11Plus,
             isAndroid13Plus = isAndroid13Plus,
         )
@@ -46,11 +45,9 @@ object PermissionHelper {
     fun requiredRuntimePermissions(): Array<String> {
         return when {
             Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> arrayOf(
-                Manifest.permission.READ_MEDIA_IMAGES,
                 Manifest.permission.READ_MEDIA_VIDEO,
-                Manifest.permission.READ_MEDIA_AUDIO,
             )
-            Build.VERSION.SDK_INT <= Build.VERSION_CODES.P -> arrayOf(
+            Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q -> arrayOf(
                 Manifest.permission.READ_EXTERNAL_STORAGE,
                 Manifest.permission.WRITE_EXTERNAL_STORAGE,
             )
@@ -72,7 +69,7 @@ object PermissionHelper {
 
     private fun hasLegacyStoragePermission(context: Context): Boolean {
         val readOk = hasPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE)
-        val writeOk = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.P) {
+        val writeOk = if (Build.VERSION.SDK_INT <= Build.VERSION_CODES.Q) {
             hasPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE)
         } else {
             true
@@ -96,36 +93,35 @@ object FormatUtils {
             unitIdx++
         }
         return if (unitIdx == 0) {
-            "${bytes} B"
+            "$bytes B"
         } else {
             String.format(Locale.US, "%.1f %s", value, units[unitIdx])
         }
     }
 
+    fun formatMegabytes(bytes: Long): String {
+        val mb = bytes / (1024.0 * 1024.0)
+        return String.format(Locale.US, "%.2f MB", mb)
+    }
+
+    fun formatDuration(durationMs: Long): String {
+        if (durationMs <= 0L) return "--:--"
+        val totalSeconds = durationMs / 1000L
+        val hours = totalSeconds / 3600L
+        val minutes = (totalSeconds % 3600L) / 60L
+        val seconds = totalSeconds % 60L
+        return if (hours > 0L) {
+            String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(Locale.US, "%02d:%02d", minutes, seconds)
+        }
+    }
+
     fun formatDate(timestampMs: Long): String {
-        if (timestampMs <= 0L) return "Unknown date"
-        return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT)
+        if (timestampMs <= 0L) return "غير معروف"
+        return DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, Locale("ar"))
             .format(Date(timestampMs))
     }
 
-    fun formatHexOffset(offsetBytes: Long): String {
-        return "0x%08X".format(offsetBytes)
-    }
-
-    /**
-     * Resolves a primary-storage SAF tree URI (e.g., `primary:DCIM/Camera`) into a filesystem path
-     * when direct file access is available.
-     */
-    fun resolveTreeUriToPath(uri: Uri): String? {
-        return runCatching {
-            val docId = DocumentsContract.getTreeDocumentId(uri)
-            val parts = docId.split(":")
-            if (parts.size == 2 && parts[0].equals("primary", ignoreCase = true)) {
-                val root = Environment.getExternalStorageDirectory().absolutePath
-                if (parts[1].isBlank()) root else "$root/${parts[1]}"
-            } else {
-                null
-            }
-        }.getOrNull()
-    }
+    fun formatHexOffset(offsetBytes: Long): String = "0x%08X".format(offsetBytes)
 }

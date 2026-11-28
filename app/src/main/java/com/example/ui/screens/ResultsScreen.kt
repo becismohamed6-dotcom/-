@@ -24,10 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
-import androidx.compose.material.icons.filled.CheckBox
-import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Restore
-import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,37 +49,38 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.model.RecoverableFile
-import com.example.model.RecoveryCategory
-import com.example.model.SortOption
+import com.example.model.RecoverableVideo
+import com.example.model.VideoFormatFilter
+import com.example.model.VideoSortOption
 import com.example.ui.RecoveryUiState
-import com.example.ui.components.FileBadgesRow
-import com.example.ui.components.RecoverableThumbnail
+import com.example.ui.components.VideoBadgesRow
+import com.example.ui.components.VideoThumbnailBox
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.util.FormatUtils
 
 @Composable
 fun ResultsScreen(
     uiState: RecoveryUiState,
-    onSelectFilter: (RecoveryCategory?) -> Unit,
-    onSelectSort: (SortOption) -> Unit,
-    onToggleHideDuplicates: () -> Unit,
-    onToggleHideCorrupted: () -> Unit,
+    onSelectFormatFilter: (VideoFormatFilter) -> Unit,
+    onSelectSort: (VideoSortOption) -> Unit,
+    onToggleVerifiedOnly: () -> Unit,
     onToggleSelection: (String) -> Unit,
     onSelectAll: () -> Unit,
     onClearSelection: () -> Unit,
-    onPreviewFile: (RecoverableFile) -> Unit,
+    onPreviewVideo: (RecoverableVideo) -> Unit,
     onRecoverSelected: () -> Unit,
 ) {
     var sortMenuExpanded by remember { mutableStateOf(false) }
-    val results = uiState.filteredResults
+    val videos = uiState.filteredVideos
 
     Box(
         modifier = Modifier
@@ -94,7 +93,6 @@ fun ResultsScreen(
                 .widthIn(max = 800.dp)
                 .fillMaxSize(),
         ) {
-            // Top Header & Controls
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -107,7 +105,7 @@ fun ResultsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(R.string.results_title, results.size),
+                        text = stringResource(R.string.results_title, videos.size),
                         style = MaterialTheme.typography.headlineSmall,
                     )
 
@@ -119,18 +117,18 @@ fun ResultsScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.Sort,
-                                    contentDescription = "Sort results",
+                                    contentDescription = "ترتيب الفيديوهات",
                                 )
                             }
                             DropdownMenu(
                                 expanded = sortMenuExpanded,
                                 onDismissRequest = { sortMenuExpanded = false },
                             ) {
-                                SortOption.entries.forEach { option ->
+                                VideoSortOption.entries.forEach { option ->
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                text = if (option == uiState.sortOption) "✓ ${option.label}" else option.label,
+                                                text = if (option == uiState.sortOption) "✓ ${option.arabicLabel}" else option.arabicLabel,
                                             )
                                         },
                                         onClick = {
@@ -142,8 +140,8 @@ fun ResultsScreen(
                             }
                         }
 
-                        if (results.isNotEmpty()) {
-                            if (uiState.selectedIds.size == results.size && results.isNotEmpty()) {
+                        if (videos.isNotEmpty()) {
+                            if (uiState.selectedIds.size == videos.size) {
                                 TextButton(
                                     onClick = onClearSelection,
                                     modifier = Modifier.testTag("results_clear_selection"),
@@ -162,59 +160,33 @@ fun ResultsScreen(
                     }
                 }
 
-                // Category Filter Chips
+                // Format Filter Chips + Verified Only
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    FilterChip(
-                        selected = uiState.selectedFilter == null,
-                        onClick = { onSelectFilter(null) },
-                        label = { Text(stringResource(R.string.results_filter_all)) },
-                        modifier = Modifier.testTag("filter_all"),
-                    )
-                    RecoveryCategory.entries.forEach { category ->
+                    VideoFormatFilter.entries.forEach { filter ->
                         FilterChip(
-                            selected = uiState.selectedFilter == category,
-                            onClick = { onSelectFilter(category) },
-                            label = { Text(category.label) },
-                            modifier = Modifier.testTag("filter_${category.name.lowercase()}"),
+                            selected = uiState.formatFilter == filter,
+                            onClick = { onSelectFormatFilter(filter) },
+                            label = { Text(filter.arabicLabel) },
+                            modifier = Modifier.testTag("filter_${filter.name.lowercase()}"),
                         )
                     }
-                }
-
-                // Duplicate & Corrupted Filter Chips
-                if (uiState.duplicateCount > 0 || uiState.corruptedCount > 0) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        if (uiState.duplicateCount > 0) {
-                            FilterChip(
-                                selected = uiState.hideDuplicates,
-                                onClick = onToggleHideDuplicates,
-                                label = { Text(stringResource(R.string.results_hide_duplicates, uiState.duplicateCount)) },
-                                modifier = Modifier.testTag("toggle_hide_duplicates"),
-                            )
-                        }
-                        if (uiState.corruptedCount > 0) {
-                            FilterChip(
-                                selected = uiState.hideCorrupted,
-                                onClick = onToggleHideCorrupted,
-                                label = { Text(stringResource(R.string.results_hide_corrupted, uiState.corruptedCount)) },
-                                modifier = Modifier.testTag("toggle_hide_corrupted"),
-                            )
-                        }
+                    if (uiState.discoveredVideos.isNotEmpty()) {
+                        FilterChip(
+                            selected = uiState.verifiedOnly,
+                            onClick = onToggleVerifiedOnly,
+                            label = { Text(stringResource(R.string.results_verified_only, uiState.verifiedCount)) },
+                            modifier = Modifier.testTag("filter_verified_only"),
+                        )
                     }
                 }
             }
 
-            // Results List or Empty State
-            if (results.isEmpty()) {
+            if (videos.isEmpty()) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -237,6 +209,7 @@ fun ResultsScreen(
                         Text(
                             text = stringResource(R.string.results_empty_title),
                             style = MaterialTheme.typography.titleLarge,
+                            textAlign = TextAlign.Center,
                         )
                         Text(
                             text = stringResource(R.string.results_empty_body),
@@ -252,19 +225,18 @@ fun ResultsScreen(
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    items(items = results, key = { it.id }) { file ->
-                        val isSelected = file.id in uiState.selectedIds
-                        RecoverableFileRow(
-                            file = file,
+                    items(items = videos, key = { it.id }) { video ->
+                        val isSelected = video.id in uiState.selectedIds
+                        RecoverableVideoRow(
+                            video = video,
                             isSelected = isSelected,
-                            onToggleSelect = { onToggleSelection(file.id) },
-                            onClickPreview = { onPreviewFile(file) },
+                            onToggleSelect = { onToggleSelection(video.id) },
+                            onClickPreview = { onPreviewVideo(video) },
                         )
                     }
                 }
             }
 
-            // Bottom Recovery Action Bar
             AnimatedVisibility(visible = uiState.selectedIds.isNotEmpty()) {
                 Surface(
                     tonalElevation = 6.dp,
@@ -278,16 +250,16 @@ fun ResultsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val totalBytes = uiState.allScannedFiles
+                        val totalBytes = uiState.discoveredVideos
                             .filter { it.id in uiState.selectedIds }
                             .sumOf { it.sizeBytes }
                         Column {
                             Text(
-                                text = "${uiState.selectedIds.size} selected",
+                                text = "محدد: ${uiState.selectedIds.size} فيديو",
                                 style = MaterialTheme.typography.titleSmall,
                             )
                             Text(
-                                text = FormatUtils.formatBytes(totalBytes),
+                                text = FormatUtils.formatMegabytes(totalBytes),
                                 fontFamily = JetBrainsMonoFontFamily,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -322,8 +294,8 @@ fun ResultsScreen(
 }
 
 @Composable
-private fun RecoverableFileRow(
-    file: RecoverableFile,
+private fun RecoverableVideoRow(
+    video: RecoverableVideo,
     isSelected: Boolean,
     onToggleSelect: () -> Unit,
     onClickPreview: () -> Unit,
@@ -340,7 +312,7 @@ private fun RecoverableFileRow(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClickPreview)
-            .testTag("result_item_${file.id}"),
+            .testTag("video_item_${video.id}"),
     ) {
         Row(
             modifier = Modifier
@@ -349,9 +321,9 @@ private fun RecoverableFileRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            RecoverableThumbnail(
-                file = file,
-                modifier = Modifier.size(60.dp),
+            VideoThumbnailBox(
+                video = video,
+                modifier = Modifier.size(width = 86.dp, height = 64.dp),
             )
 
             Column(
@@ -359,25 +331,42 @@ private fun RecoverableFileRow(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Text(
-                    text = file.name,
+                    text = video.name,
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "${FormatUtils.formatBytes(file.sizeBytes)} • ${file.extension.uppercase()} • ${FormatUtils.formatDate(file.lastModifiedMs)}",
+                    text = buildString {
+                        append(FormatUtils.formatMegabytes(video.sizeBytes))
+                        append(" • ")
+                        append(video.extension.uppercase())
+                        if (video.durationMs > 0L) {
+                            append(" • ")
+                            append(FormatUtils.formatDuration(video.durationMs))
+                        }
+                    },
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
                 )
-                FileBadgesRow(file = file)
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        text = video.path,
+                        fontFamily = JetBrainsMonoFontFamily,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                VideoBadgesRow(video = video)
             }
 
             Checkbox(
                 checked = isSelected,
                 onCheckedChange = { onToggleSelect() },
-                modifier = Modifier.testTag("result_checkbox_${file.id}"),
+                modifier = Modifier.testTag("video_checkbox_${video.id}"),
             )
         }
     }

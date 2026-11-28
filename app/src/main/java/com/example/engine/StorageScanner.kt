@@ -5,10 +5,9 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.documentfile.provider.DocumentFile
-import com.example.model.FileOrigin
-import com.example.model.RecoverableFile
-import com.example.model.RecoveryCategory
-import com.example.model.ScanProgress
+import com.example.model.RecoverableVideo
+import com.example.model.VideoOrigin
+import com.example.model.VideoScanProgress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -18,26 +17,29 @@ import java.util.UUID
 import kotlin.coroutines.coroutineContext
 
 /**
- * Recursive No-Root Storage & Cache Scanner.
- * Scans shared storage, hidden dot-directories (e.g., .thumbnails, .trash, .Statuses),
- * app cache directories, MediaStore fallback, and optional SAF DocumentFile trees.
+ * Recursive No-Root Video Storage & Cache Scanner.
+ * Strictly filters for videos larger than [minSizeBytes] (default > 1 MB = 1,048,576 bytes),
+ * inspecting shared storage, hidden dot-directories (e.g. .thumbnails, .trash),
+ * app cache directories, MediaStore Video, and optional SAF trees.
  */
 class StorageScanner(private val context: Context) {
 
     companion object {
-        const val RECOVERED_ROOT_FOLDER = "RecoveredFiles"
+        const val RECOVERED_VIDEOS_FOLDER = "RecoveredVideos"
+        const val DEFAULT_MIN_VIDEO_BYTES = 1024L * 1024L // 1 MB strict filter
         private const val MAX_SCAN_DEPTH = 14
     }
 
-    suspend fun scanStorage(
-        targetCategory: RecoveryCategory? = null,
+    suspend fun scanVideos(
+        minSizeBytes: Long = DEFAULT_MIN_VIDEO_BYTES,
+        hiddenAndCacheOnly: Boolean = false,
         safTreeUri: Uri? = null,
-        onProgress: (ScanProgress) -> Unit,
-    ): List<RecoverableFile> = withContext(Dispatchers.IO) {
-        val discovered = LinkedHashMap<String, RecoverableFile>()
-        val categoryCounts = RecoveryCategory.entries.associateWith { 0 }.toMutableMap()
+        onProgress: (VideoScanProgress) -> Unit,
+    ): List<RecoverableVideo> = withContext(Dispatchers.IO) {
+        val discovered = LinkedHashMap<String, RecoverableVideo>()
         var inspectedCount = 0
-        var hiddenHits = 0
+        var skippedSmallCount = 0
+        var hiddenOrCacheCount = 0
         var lastEmitMs = 0L
 
         fun maybeEmit(path: String, phase: String, force: Boolean = false) {
@@ -45,142 +47,157 @@ class StorageScanner(private val context: Context) {
             if (force || now - lastEmitMs >= 90L) {
                 lastEmitMs = now
                 onProgress(
-                    ScanProgress(
+                    VideoScanProgress(
                         isScanning = true,
                         phaseLabel = phase,
                         currentPath = path,
                         totalFilesInspected = inspectedCount,
-                        hiddenOrCacheHits = hiddenHits,
-                        categoryCounts = categoryCounts.toMap(),
-                        targetCategory = targetCategory,
+                        skippedUnder1MbCount = skippedSmallCount,
+                        foundVideosCount = discovered.size,
+                        hiddenOrCacheCount = hiddenOrCacheCount,
                     )
                 )
             }
         }
 
-        fun recordCandidate(candidate: RecoverableFile) {
-            val dedupKey = candidate.contentUriString ?: candidate.path
-            if (discovered.containsKey(dedupKey)) return
-            discovered[dedupKey] = candidate
-            categoryCounts[candidate.category] = (categoryCounts[candidate.category] ?: 0) + 1
-            if (candidate.origin == FileOrigin.HIDDEN_FOLDER ||
-                candidate.origin == FileOrigin.THUMBNAIL_CACHE ||
-                candidate.origin == FileOrigin.APP_CACHE
+        fun recordCandidate(candidate: RecoverableVideo) {
+            if (candidate.sizeBytes <= minSizeBytes) {
+                skippedSmallCount++
+                return
+            }
+            val key = candidate.contentUriString ?: candidate.path
+            if (discovered.containsKey(key)) return
+            discovered[key] = candidate
+            if (candidate.origin == VideoOrigin.HIDDEN_FOLDER ||
+                candidate.origin == VideoOrigin.THUMBNAIL_CACHE ||
+                candidate.origin == VideoOrigin.APP_CACHE
             ) {
-                hiddenHits++
+                hiddenOrCacheCount++
             }
         }
 
-        // 1. Scan direct filesystem roots (effective with MANAGE_EXTERNAL_STORAGE or legacy storage)
-        val scanRoots = buildScanRoots()
-        for ((rootDir, defaultOrigin) in scanRoots) {
+        // 1. Direct filesystem recursive scan (uses requestLegacyExternalStorage on Android 10 & MANAGE_EXTERNAL_STORAGE on 11+)
+        val roots = buildScanRoots()
+        for ((rootDir, defaultOrigin) in roots) {
             coroutineContext.ensureActive()
             if (!rootDir.exists() || !rootDir.canRead()) continue
-            scanDirectoryRecursively(
+            traverseDirectory(
                 dir = rootDir,
                 depth = 0,
                 inheritedOrigin = defaultOrigin,
-                targetCategory = targetCategory,
+                minSizeBytes = minSizeBytes,
+                hiddenAndCacheOnly = hiddenAndCacheOnly,
                 onInspectFile = { file, origin ->
                     inspectedCount++
-                    maybeEmit(file.absolutePath, "Scanning shared & hidden storage")
-                    classifyFile(file, origin, targetCategory)?.let(::recordCandidate)
+                    maybeEmit(file.absolutePath, "فحص التخزين والمجلدات المخفية (+1MB)")
+                    classifyVideoFile(file, origin, minSizeBytes)?.let(::recordCandidate)
+                        ?: run {
+                            if (file.length() in 1L..minSizeBytes &&
+                                FileSignature.isSupportedVideoExtension(file.extension)
+                            ) {
+                                skippedSmallCount++
+                            }
+                        }
                 },
                 onEnterDir = { dir ->
                     coroutineContext.ensureActive()
-                    maybeEmit(dir.absolutePath, "Traversing directories")
+                    maybeEmit(dir.absolutePath, "مسح المجلدات والملفات المؤقتة")
                 },
             )
         }
 
-        // 2. Scan SAF tree if user selected a folder in Limited SAF Mode
-        if (safTreeUri != null) {
+        // 2. SAF tree scan if user granted a folder via Storage Access Framework
+        if (safTreeUri != null && !hiddenAndCacheOnly) {
             coroutineContext.ensureActive()
             DocumentFile.fromTreeUri(context, safTreeUri)?.let { tree ->
-                scanDocumentTree(
-                    doc = tree,
-                    depth = 0,
-                    targetCategory = targetCategory,
-                    onInspect = { doc ->
-                        inspectedCount++
-                        val name = doc.name ?: "unknown"
-                        maybeEmit(name, "Scanning SAF folder")
-                        classifyDocumentFile(doc, targetCategory)?.let(::recordCandidate)
-                    },
-                )
+                traverseDocumentTree(tree, 0) { doc ->
+                    inspectedCount++
+                    val name = doc.name ?: "video"
+                    maybeEmit(name, "فحص مجلد SAF المختار")
+                    classifyDocumentVideo(doc, minSizeBytes)?.let(::recordCandidate)
+                        ?: run {
+                            val ext = name.substringAfterLast('.', "")
+                            if (doc.length() in 1L..minSizeBytes &&
+                                FileSignature.isSupportedVideoExtension(ext)
+                            ) {
+                                skippedSmallCount++
+                            }
+                        }
+                }
             }
         }
 
-        // 3. Query MediaStore as supplemental source (important on Android 11+ when only media perms granted)
-        coroutineContext.ensureActive()
-        scanMediaStore(targetCategory) { item ->
-            inspectedCount++
-            maybeEmit(item.path, "Querying MediaStore index")
-            recordCandidate(item)
+        // 3. MediaStore Video query (supplemental for scoped storage when full file access isn't enabled)
+        if (!hiddenAndCacheOnly) {
+            coroutineContext.ensureActive()
+            queryMediaStoreVideos(minSizeBytes) { item ->
+                inspectedCount++
+                maybeEmit(item.path, "فحص فهرس MediaStore للفيديوهات")
+                recordCandidate(item)
+            }
         }
 
         val rawList = discovered.values.toList()
-        maybeEmit("", "Computing SHA-256 hashes & verifying headers", force = true)
+        maybeEmit("", "جاري استخراج المدة وفحص سلامة الفيديوهات…", force = true)
 
-        val enriched = HashAndIntegrityAnalyzer.enrichFiles(context, rawList) { done, total ->
+        val analyzed = VideoMetadataAnalyzer.analyzeVideos(context, rawList) { done, total ->
             maybeEmit(
-                "Analyzed $done / $total files",
-                "Computing SHA-256 & validating file integrity",
+                "$done / $total",
+                "تحليل المدة والدقة وفحص الترويسة",
                 force = done == total,
             )
         }
 
         onProgress(
-            ScanProgress(
+            VideoScanProgress(
                 isScanning = false,
-                phaseLabel = "Scan complete",
+                phaseLabel = "اكتمل الفحص",
                 currentPath = "",
                 totalFilesInspected = inspectedCount,
-                hiddenOrCacheHits = hiddenHits,
-                categoryCounts = categoryCounts.toMap(),
-                targetCategory = targetCategory,
+                skippedUnder1MbCount = skippedSmallCount,
+                foundVideosCount = analyzed.size,
+                hiddenOrCacheCount = hiddenOrCacheCount,
             )
         )
 
-        enriched
+        analyzed
     }
 
-    private fun buildScanRoots(): List<Pair<File, FileOrigin>> {
-        val roots = mutableListOf<Pair<File, FileOrigin>>()
-        val externalStorage = Environment.getExternalStorageDirectory()
-        if (externalStorage != null) {
-            roots.add(externalStorage to FileOrigin.SHARED_STORAGE)
+    private fun buildScanRoots(): List<Pair<File, VideoOrigin>> {
+        val roots = mutableListOf<Pair<File, VideoOrigin>>()
+        Environment.getExternalStorageDirectory()?.let { ext ->
+            roots.add(ext to VideoOrigin.SHARED_STORAGE)
         }
-        context.cacheDir?.let { roots.add(it to FileOrigin.APP_CACHE) }
-        context.externalCacheDir?.let { roots.add(it to FileOrigin.APP_CACHE) }
+        context.cacheDir?.let { roots.add(it to VideoOrigin.APP_CACHE) }
+        context.externalCacheDir?.let { roots.add(it to VideoOrigin.APP_CACHE) }
         context.externalCacheDirs?.filterNotNull()?.forEach { dir ->
             if (roots.none { it.first.absolutePath == dir.absolutePath }) {
-                roots.add(dir to FileOrigin.APP_CACHE)
+                roots.add(dir to VideoOrigin.APP_CACHE)
             }
         }
         return roots
     }
 
-    private suspend fun scanDirectoryRecursively(
+    private suspend fun traverseDirectory(
         dir: File,
         depth: Int,
-        inheritedOrigin: FileOrigin,
-        targetCategory: RecoveryCategory?,
-        onInspectFile: (File, FileOrigin) -> Unit,
+        inheritedOrigin: VideoOrigin,
+        minSizeBytes: Long,
+        hiddenAndCacheOnly: Boolean,
+        onInspectFile: (File, VideoOrigin) -> Unit,
         onEnterDir: suspend (File) -> Unit,
     ) {
         if (depth > MAX_SCAN_DEPTH) return
         val dirName = dir.name
-        // Skip our own output directory and Android/data system protected loops if unreadable
-        if (dirName == RECOVERED_ROOT_FOLDER) return
+        if (dirName.equals(RECOVERED_VIDEOS_FOLDER, ignoreCase = true)) return
         if (dir.absolutePath.contains("/Android/data/") && !dir.canRead()) return
 
         onEnterDir(dir)
 
         val originForChildren = when {
-            dirName.equals(".thumbnails", ignoreCase = true) -> FileOrigin.THUMBNAIL_CACHE
-            dirName.startsWith(".") -> FileOrigin.HIDDEN_FOLDER
-            dirName.contains("cache", ignoreCase = true) -> FileOrigin.APP_CACHE
+            dirName.equals(".thumbnails", ignoreCase = true) -> VideoOrigin.THUMBNAIL_CACHE
+            dirName.startsWith(".") -> VideoOrigin.HIDDEN_FOLDER
+            dirName.contains("cache", ignoreCase = true) -> VideoOrigin.APP_CACHE
             else -> inheritedOrigin
         }
 
@@ -188,38 +205,40 @@ class StorageScanner(private val context: Context) {
         for (child in children) {
             coroutineContext.ensureActive()
             if (child.isDirectory) {
-                scanDirectoryRecursively(
+                traverseDirectory(
                     dir = child,
                     depth = depth + 1,
                     inheritedOrigin = originForChildren,
-                    targetCategory = targetCategory,
+                    minSizeBytes = minSizeBytes,
+                    hiddenAndCacheOnly = hiddenAndCacheOnly,
                     onInspectFile = onInspectFile,
                     onEnterDir = onEnterDir,
                 )
             } else if (child.isFile && child.length() > 0L) {
-                val fileOrigin = if (child.name.startsWith(".") && originForChildren == FileOrigin.SHARED_STORAGE) {
-                    FileOrigin.HIDDEN_FOLDER
+                val fileOrigin = if (child.name.startsWith(".") && originForChildren == VideoOrigin.SHARED_STORAGE) {
+                    VideoOrigin.HIDDEN_FOLDER
                 } else {
                     originForChildren
+                }
+                if (hiddenAndCacheOnly && fileOrigin == VideoOrigin.SHARED_STORAGE) {
+                    continue
                 }
                 onInspectFile(child, fileOrigin)
             }
         }
     }
 
-    private suspend fun scanDocumentTree(
+    private suspend fun traverseDocumentTree(
         doc: DocumentFile,
         depth: Int,
-        targetCategory: RecoveryCategory?,
         onInspect: suspend (DocumentFile) -> Unit,
     ) {
         if (depth > MAX_SCAN_DEPTH) return
-        val children = doc.listFiles()
-        for (child in children) {
+        for (child in doc.listFiles()) {
             coroutineContext.ensureActive()
             if (child.isDirectory) {
-                if (child.name != RECOVERED_ROOT_FOLDER) {
-                    scanDocumentTree(child, depth + 1, targetCategory, onInspect)
+                if (!child.name.equals(RECOVERED_VIDEOS_FOLDER, ignoreCase = true)) {
+                    traverseDocumentTree(child, depth + 1, onInspect)
                 }
             } else if (child.isFile && child.length() > 0L) {
                 onInspect(child)
@@ -227,20 +246,18 @@ class StorageScanner(private val context: Context) {
         }
     }
 
-    private fun classifyFile(
+    private fun classifyVideoFile(
         file: File,
-        origin: FileOrigin,
-        targetCategory: RecoveryCategory?,
-    ): RecoverableFile? {
-        val ext = resolveExtension(file) ?: return null
-        val category = FileSignature.categoryForExtension(ext) ?: return null
-        if (targetCategory != null && category != targetCategory) return null
-
-        return RecoverableFile(
+        origin: VideoOrigin,
+        minSizeBytes: Long,
+    ): RecoverableVideo? {
+        // Strict > 1 MB filter BEFORE inspecting headers for maximum scanning speed
+        if (file.length() <= minSizeBytes) return null
+        val ext = resolveVideoExtension(file) ?: return null
+        return RecoverableVideo(
             id = UUID.nameUUIDFromBytes(file.absolutePath.toByteArray()).toString(),
             name = file.name,
             path = file.absolutePath,
-            category = category,
             extension = ext,
             sizeBytes = file.length(),
             lastModifiedMs = file.lastModified(),
@@ -248,23 +265,20 @@ class StorageScanner(private val context: Context) {
         )
     }
 
-    private fun classifyDocumentFile(
+    private fun classifyDocumentVideo(
         doc: DocumentFile,
-        targetCategory: RecoveryCategory?,
-    ): RecoverableFile? {
+        minSizeBytes: Long,
+    ): RecoverableVideo? {
+        if (doc.length() <= minSizeBytes) return null
         val name = doc.name ?: return null
         val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
-        if (ext.isBlank()) return null
-        val category = FileSignature.categoryForExtension(ext) ?: return null
-        if (targetCategory != null && category != targetCategory) return null
-
-        val origin = if (name.startsWith(".")) FileOrigin.HIDDEN_FOLDER else FileOrigin.SHARED_STORAGE
-        return RecoverableFile(
+        if (!FileSignature.isSupportedVideoExtension(ext)) return null
+        val origin = if (name.startsWith(".")) VideoOrigin.HIDDEN_FOLDER else VideoOrigin.SHARED_STORAGE
+        return RecoverableVideo(
             id = UUID.nameUUIDFromBytes(doc.uri.toString().toByteArray()).toString(),
             name = name,
             path = doc.uri.toString(),
             contentUriString = doc.uri.toString(),
-            category = category,
             extension = ext,
             sizeBytes = doc.length(),
             lastModifiedMs = doc.lastModified(),
@@ -273,24 +287,20 @@ class StorageScanner(private val context: Context) {
     }
 
     /**
-     * Resolves file extension by filename first, and falls back to reading Magic Bytes
-     * for extensionless files in .thumbnails or cache folders.
+     * Checks extension first, then falls back to inspecting Magic Bytes for extensionless
+     * cached/hidden video blobs larger than 1 MB.
      */
-    private fun resolveExtension(file: File): String? {
+    private fun resolveVideoExtension(file: File): String? {
         val rawExt = file.extension.lowercase(Locale.ROOT)
-        if (rawExt.isNotBlank() && FileSignature.categoryForExtension(rawExt) != null) {
-            return rawExt
-        }
-        // Check magic bytes on extensionless thumbnail/cache blobs
-        if (file.length() >= 12L && file.canRead()) {
-            val head = ByteArray(16)
-            val read = runCatching {
-                file.inputStream().use { it.read(head) }
-            }.getOrDefault(0)
-            if (read > 0) {
+        if (FileSignature.isSupportedVideoExtension(rawExt)) return rawExt
+
+        if (file.canRead()) {
+            val head = ByteArray(64)
+            val read = runCatching { file.inputStream().use { it.read(head) } }.getOrDefault(0)
+            if (read >= 12) {
                 for (sig in FileSignature.entries) {
                     if (sig.matchesHeaderAt(head, 0, read)) {
-                        return sig.extension
+                        return sig.resolveExtensionFromHeader(head.copyOf(read))
                     }
                 }
             }
@@ -298,82 +308,73 @@ class StorageScanner(private val context: Context) {
         return null
     }
 
-    private suspend fun scanMediaStore(
-        targetCategory: RecoveryCategory?,
-        onCandidate: (RecoverableFile) -> Unit,
+    private suspend fun queryMediaStoreVideos(
+        minSizeBytes: Long,
+        onCandidate: (RecoverableVideo) -> Unit,
     ) {
-        val queries = mutableListOf<Pair<Uri, RecoveryCategory>>()
-        if (targetCategory == null || targetCategory == RecoveryCategory.IMAGES) {
-            queries.add(MediaStore.Images.Media.EXTERNAL_CONTENT_URI to RecoveryCategory.IMAGES)
-        }
-        if (targetCategory == null || targetCategory == RecoveryCategory.VIDEOS) {
-            queries.add(MediaStore.Video.Media.EXTERNAL_CONTENT_URI to RecoveryCategory.VIDEOS)
-        }
-        if (targetCategory == null || targetCategory == RecoveryCategory.AUDIO) {
-            queries.add(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI to RecoveryCategory.AUDIO)
-        }
-
         val projection = arrayOf(
-            MediaStore.MediaColumns._ID,
-            MediaStore.MediaColumns.DISPLAY_NAME,
-            MediaStore.MediaColumns.DATA,
-            MediaStore.MediaColumns.SIZE,
-            MediaStore.MediaColumns.DATE_MODIFIED,
+            MediaStore.Video.Media._ID,
+            MediaStore.Video.Media.DISPLAY_NAME,
+            MediaStore.Video.Media.DATA,
+            MediaStore.Video.Media.SIZE,
+            MediaStore.Video.Media.DATE_MODIFIED,
+            MediaStore.Video.Media.DURATION,
         )
+        val selection = "${MediaStore.Video.Media.SIZE} > ?"
+        val selectionArgs = arrayOf(minSizeBytes.toString())
 
-        for ((uri, category) in queries) {
-            coroutineContext.ensureActive()
-            runCatching {
-                context.contentResolver.query(
-                    uri,
-                    projection,
-                    null,
-                    null,
-                    "${MediaStore.MediaColumns.DATE_MODIFIED} DESC",
-                )?.use { cursor ->
-                    val idCol = cursor.getColumnIndex(MediaStore.MediaColumns._ID)
-                    val nameCol = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
-                    val dataCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATA)
-                    val sizeCol = cursor.getColumnIndex(MediaStore.MediaColumns.SIZE)
-                    val dateCol = cursor.getColumnIndex(MediaStore.MediaColumns.DATE_MODIFIED)
+        runCatching {
+            context.contentResolver.query(
+                MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                projection,
+                selection,
+                selectionArgs,
+                "${MediaStore.Video.Media.SIZE} DESC",
+            )?.use { cursor ->
+                val idCol = cursor.getColumnIndex(MediaStore.Video.Media._ID)
+                val nameCol = cursor.getColumnIndex(MediaStore.Video.Media.DISPLAY_NAME)
+                val dataCol = cursor.getColumnIndex(MediaStore.Video.Media.DATA)
+                val sizeCol = cursor.getColumnIndex(MediaStore.Video.Media.SIZE)
+                val dateCol = cursor.getColumnIndex(MediaStore.Video.Media.DATE_MODIFIED)
+                val durCol = cursor.getColumnIndex(MediaStore.Video.Media.DURATION)
 
-                    while (cursor.moveToNext()) {
-                        coroutineContext.ensureActive()
-                        val mediaId = if (idCol >= 0) cursor.getLong(idCol) else continue
-                        val name = if (nameCol >= 0) cursor.getString(nameCol) ?: "media_$mediaId" else "media_$mediaId"
-                        val dataPath = if (dataCol >= 0) cursor.getString(dataCol) ?: "" else ""
-                        if (dataPath.contains("/$RECOVERED_ROOT_FOLDER/")) continue
-                        val size = if (sizeCol >= 0) cursor.getLong(sizeCol) else 0L
-                        if (size <= 0L) continue
-                        val modifiedSec = if (dateCol >= 0) cursor.getLong(dateCol) else 0L
-                        val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT).ifBlank {
-                            when (category) {
-                                RecoveryCategory.IMAGES -> "jpg"
-                                RecoveryCategory.VIDEOS -> "mp4"
-                                RecoveryCategory.AUDIO -> "mp3"
-                                RecoveryCategory.DOCUMENTS -> "pdf"
-                            }
-                        }
-                        val contentUri = Uri.withAppendedPath(uri, mediaId.toString()).toString()
-                        val origin = when {
-                            dataPath.contains(".thumbnails", ignoreCase = true) -> FileOrigin.THUMBNAIL_CACHE
-                            dataPath.contains("/.") -> FileOrigin.HIDDEN_FOLDER
-                            else -> FileOrigin.SHARED_STORAGE
-                        }
-                        onCandidate(
-                            RecoverableFile(
-                                id = UUID.nameUUIDFromBytes(contentUri.toByteArray()).toString(),
-                                name = name,
-                                path = dataPath.ifBlank { contentUri },
-                                contentUriString = contentUri,
-                                category = category,
-                                extension = ext,
-                                sizeBytes = size,
-                                lastModifiedMs = modifiedSec * 1000L,
-                                origin = origin,
-                            )
-                        )
+                while (cursor.moveToNext()) {
+                    coroutineContext.ensureActive()
+                    val mediaId = if (idCol >= 0) cursor.getLong(idCol) else continue
+                    val name = if (nameCol >= 0) cursor.getString(nameCol) ?: "video_$mediaId.mp4" else "video_$mediaId.mp4"
+                    val dataPath = if (dataCol >= 0) cursor.getString(dataCol) ?: "" else ""
+                    if (dataPath.contains("/$RECOVERED_VIDEOS_FOLDER/")) continue
+                    val size = if (sizeCol >= 0) cursor.getLong(sizeCol) else 0L
+                    if (size <= minSizeBytes) continue
+                    val modifiedSec = if (dateCol >= 0) cursor.getLong(dateCol) else 0L
+                    val durationMs = if (durCol >= 0) cursor.getLong(durCol) else 0L
+                    val ext = name.substringAfterLast('.', "mp4").lowercase(Locale.ROOT)
+                    if (!FileSignature.isSupportedVideoExtension(ext)) continue
+
+                    val contentUri = Uri.withAppendedPath(
+                        MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                        mediaId.toString(),
+                    ).toString()
+
+                    val origin = when {
+                        dataPath.contains(".thumbnails", ignoreCase = true) -> VideoOrigin.THUMBNAIL_CACHE
+                        dataPath.contains("/.") -> VideoOrigin.HIDDEN_FOLDER
+                        else -> VideoOrigin.SHARED_STORAGE
                     }
+
+                    onCandidate(
+                        RecoverableVideo(
+                            id = UUID.nameUUIDFromBytes(contentUri.toByteArray()).toString(),
+                            name = name,
+                            path = dataPath.ifBlank { contentUri },
+                            contentUriString = contentUri,
+                            extension = ext,
+                            sizeBytes = size,
+                            lastModifiedMs = modifiedSec * 1000L,
+                            durationMs = durationMs,
+                            origin = origin,
+                        )
+                    )
                 }
             }
         }

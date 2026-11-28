@@ -21,8 +21,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.PermMedia
+import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -69,13 +70,12 @@ fun OnboardingScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            // Hero Banner
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(190.dp)
+                    .height(180.dp)
                     .clip(RoundedCornerShape(24.dp)),
             ) {
                 Image(
@@ -90,8 +90,8 @@ fun OnboardingScreen(
                         .background(
                             Brush.verticalGradient(
                                 listOf(
-                                    Color.Black.copy(alpha = 0.15f),
-                                    Color.Black.copy(alpha = 0.78f),
+                                    Color.Black.copy(alpha = 0.2f),
+                                    Color.Black.copy(alpha = 0.82f),
                                 )
                             )
                         )
@@ -107,7 +107,7 @@ fun OnboardingScreen(
                         Text(
                             text = stringResource(R.string.app_tagline),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = Color.White.copy(alpha = 0.88f),
                         )
                     }
                 }
@@ -134,11 +134,7 @@ fun OnboardingScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.CheckCircle,
-                            contentDescription = null,
-                            tint = VerifiedGreen,
-                        )
+                        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = VerifiedGreen)
                         Text(
                             text = stringResource(R.string.onboarding_permission_granted),
                             style = MaterialTheme.typography.titleSmall,
@@ -149,14 +145,14 @@ fun OnboardingScreen(
             }
 
             PermissionReasonCard(
+                icon = Icons.Filled.PhoneAndroid,
+                title = stringResource(R.string.onboarding_why_android10_title),
+                description = stringResource(R.string.onboarding_why_android10_desc),
+            )
+            PermissionReasonCard(
                 icon = Icons.Filled.Security,
                 title = stringResource(R.string.onboarding_why_all_files_title),
                 description = stringResource(R.string.onboarding_why_all_files_desc),
-            )
-            PermissionReasonCard(
-                icon = Icons.Filled.PermMedia,
-                title = stringResource(R.string.onboarding_why_legacy_title),
-                description = stringResource(R.string.onboarding_why_legacy_desc),
             )
             PermissionReasonCard(
                 icon = Icons.Filled.Lock,
@@ -176,12 +172,12 @@ fun OnboardingScreen(
                 ) {
                     Text(
                         text = stringResource(R.string.onboarding_grant_all_files),
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                     )
                 }
             }
 
-            if (!permissionState.hasLegacyOrMediaStorage) {
+            if (!permissionState.hasLegacyOrMediaVideo) {
                 FilledTonalButton(
                     onClick = onRequestRuntimePermissions,
                     modifier = Modifier
@@ -189,6 +185,8 @@ fun OnboardingScreen(
                         .height(52.dp)
                         .testTag("grant_runtime_storage_button"),
                 ) {
+                    Icon(Icons.Filled.VideoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.onboarding_grant_runtime))
                 }
             }
@@ -202,7 +200,7 @@ fun OnboardingScreen(
             ) {
                 Icon(Icons.Filled.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.onboarding_continue_limited))
+                Text(stringResource(R.string.onboarding_pick_saf))
             }
 
             Button(
@@ -225,9 +223,7 @@ private fun PermissionReasonCard(
     description: String,
 ) {
     Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {

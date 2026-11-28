@@ -1,6 +1,6 @@
 {
-  "name": "DiskVault",
-  "description": "No-root Android file recovery, binary signature file carving engine, smart recycle bin guard, and duplicate/corruption analyzer.",
+  "name": "مستعيد الفيديو",
+  "description": "تطبيق أندرويد لاستعادة الفيديوهات الأكبر من 1 ميجابايت (+1 MB) من التخزين والمجلدات المخفية والكاش ونحت ملفات الفيديو بالبايتات مع دعم Android 10 و RTL.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }
